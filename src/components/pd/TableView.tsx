@@ -931,7 +931,7 @@ export function TableView({
                   width: columnWidth("palette"),
                 }}
               >
-                <span style={{ display: "inline-block", overflow: "hidden", whiteSpace: "nowrap", maxWidth: "100%" }}>Palette</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, maxWidth: "100%", overflow: "hidden", whiteSpace: "nowrap" }}>Palette</span>
                 {resizeHandle("palette", "Palette")}
               </th>
             )}
