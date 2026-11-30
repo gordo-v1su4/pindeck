@@ -154,7 +154,10 @@ export function TableView({
   useEffect(() => {
     const element = tableScrollRef.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => setTableWidth(element.clientWidth));
+    const observer = new ResizeObserver(() => {
+      if (columnDrag.current) return; // skip resize updates during active column drag
+      setTableWidth(element.clientWidth);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, [imagesLoaded]);
@@ -537,7 +540,7 @@ export function TableView({
         const drag = columnDrag.current;
         if (!drag) return;
         const combinedWidth = drag.width + drag.nextWidth;
-        const minimum = Math.min(32, combinedWidth / 3);
+        const minimum = Math.min(48, combinedWidth / 3);
         const width = Math.max(minimum, Math.min(combinedWidth - minimum,
           drag.width + event.clientX - drag.x));
         const weight = drag.weight * width / combinedWidth;
@@ -928,7 +931,7 @@ export function TableView({
                   width: columnWidth("palette"),
                 }}
               >
-                Palette
+                <span style={{ display: "inline-block", overflow: "hidden", whiteSpace: "nowrap", maxWidth: "100%" }}>Palette</span>
                 {resizeHandle("palette", "Palette")}
               </th>
             )}
