@@ -1,5 +1,6 @@
 import { formatSref } from "@/lib/sref";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import gsap from "gsap";
 import {
   SHOT_CHIPS,
   composeVariationDetail,
@@ -120,6 +121,7 @@ export function ImageDetailDrawer({
   tweaks,
   onOpenImage,
 }: ImageDetailDrawerProps) {
+  const drawerRef = useRef<HTMLElement>(null);
   const [tab, setTab] = useState("edit");
   const generateVariations = useMutation(api.vision.generateVariations);
   const updateImageMetadata = useMutation(api.images.updateImageMetadata);
@@ -178,6 +180,18 @@ export function ImageDetailDrawer({
     image.variationDetail,
     image.variationCount,
   ]);
+
+  const handleClose = useCallback(() => {
+    const el = drawerRef.current;
+    if (!el) { onClose(); return; }
+    gsap.to(el, {
+      x: 32,
+      opacity: 0,
+      duration: 0.18,
+      ease: "power2.in",
+      onComplete: onClose,
+    });
+  }, [onClose]);
 
   const fmtSref = (s: string | undefined) => {
     return formatSref(s) || "—";
@@ -414,6 +428,7 @@ export function ImageDetailDrawer({
 
   return (
     <aside
+      ref={drawerRef}
       className="pd-slide-in pd-scroll pd-detail-drawer"
       style={{
         width: 440,
@@ -450,7 +465,7 @@ export function ImageDetailDrawer({
         }}
       >
         <button
-          onClick={onClose}
+          onClick={handleClose}
           style={{
             width: 24,
             height: 24,

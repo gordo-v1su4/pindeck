@@ -15,7 +15,7 @@ import {
   LibraryAggregationTypeRowButton,
 } from "@/components/pd/LibraryAggregationFilterParts";
 import { APP_VIEWS, type AppViewId, type GalleryDisplayMode } from "./types";
-import { buildSidebarColorRows } from "./sidebarColors";
+import { ColorWheelPicker } from "./ColorWheelPicker";
 import { DOCS_PAGES, type DocsPageId } from "@/components/docs/DocsPages";
 
 /** When `libraryAggregations` errors (e.g. Convex not redeployed), don't blank the shell. */
@@ -45,7 +45,6 @@ function SidebarFilterControls({
   setLibraryFilter: React.Dispatch<React.SetStateAction<LibraryFilters>>;
   activeView: AppViewId;
 }) {
-  const images = useQuery(api.images.list, { limit: 1000 });
   const [sidebarColorPickerOpen, setSidebarColorPickerOpen] = useState(false);
   const [sidebarColorPickerPos, setSidebarColorPickerPos] = useState<{
     left: number;
@@ -54,10 +53,6 @@ function SidebarFilterControls({
   const sidebarColorControlRef = React.useRef<HTMLDivElement>(null);
   const sidebarColorLabelRef = React.useRef<HTMLLabelElement>(null);
   const sidebarColorInputRef = React.useRef<HTMLInputElement>(null);
-  const sidebarColorRows = React.useMemo(
-    () => buildSidebarColorRows(images),
-    [images],
-  );
 
   React.useEffect(() => {
     if (!sidebarColorPickerOpen) return;
@@ -88,17 +83,20 @@ function SidebarFilterControls({
 
   const openSidebarColorPicker = () => {
     const rect = sidebarColorLabelRef.current?.getBoundingClientRect();
-    const left = rect
-      ? Math.min(rect.left, Math.max(8, window.innerWidth - 336))
-      : 102;
-    const top = rect ? rect.bottom + 6 : 560;
+    // Always anchor to the right of the sidebar (sidebar is ~208px wide)
+    const popoverW = 164;
+    const popoverH = 220;
+    const left = rect ? rect.right + 8 : 220;
+    // Prefer opening aligned with the label; shift up if it would overflow the viewport
+    const topIdeal = rect ? rect.top - 10 : 400;
+    const top = Math.min(topIdeal, window.innerHeight - popoverH - 12);
     setSidebarColorPickerPos({ left, top });
     setSidebarColorPickerOpen(true);
   };
 
   const setColorFilter = (color: string | null) => {
     setLibraryFilter((f) => ({ ...f, colorHex: color }));
-    setSidebarColorPickerOpen(false);
+    if (color === null) setSidebarColorPickerOpen(false);
   };
   const colorCheckboxChecked =
     Boolean(libraryFilter.colorHex) || sidebarColorPickerOpen;
@@ -276,71 +274,23 @@ function SidebarFilterControls({
         )}
         {sidebarColorPickerOpen && (
           <div
-            className="pd-color-popover"
+            className="pd-color-popover pd-fade-in"
             style={{
               position: "fixed",
               top: sidebarColorPickerPos?.top ?? 0,
               left: sidebarColorPickerPos?.left ?? 0,
               zIndex: 80,
-              display: "flex",
-              flexDirection: "column",
-              gap: 5,
-              width: 320,
-              maxHeight: 208,
-              overflowX: "hidden",
-              overflowY: "auto",
-              padding: 8,
-              borderRadius: 5,
+              borderRadius: 8,
               border: "1px solid var(--pd-glass-line)",
               background: "var(--pd-glass-bg)",
               backdropFilter: "blur(var(--pd-glass-blur)) saturate(1.25)",
               boxShadow: "var(--pd-glass-shadow)",
             }}
           >
-            {sidebarColorRows.length > 0 ? (
-              sidebarColorRows.map((row, rowIndex) => (
-                <div
-                  key={`${row.join("|")}-${rowIndex}`}
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(5, 56px)",
-                    gap: 5,
-                  }}
-                >
-                  {row.map((color) => {
-                    const active = libraryFilter.colorHex === color;
-                    return (
-                      <button
-                        key={`${rowIndex}-${color}`}
-                        type="button"
-                        title={color}
-                        aria-label={`Filter near ${color}`}
-                        aria-pressed={active}
-                        onClick={() => setColorFilter(active ? null : color)}
-                        style={{
-                          height: 20,
-                          borderRadius: 3,
-                          border: active
-                            ? "2px solid var(--pd-ink)"
-                            : "1px solid rgba(255,255,255,0.14)",
-                          background: color,
-                          boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.18)",
-                          cursor: "pointer",
-                          padding: 0,
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              ))
-            ) : (
-              <div
-                className="pd-mono"
-                style={{ fontSize: 10, color: "var(--pd-ink-faint)" }}
-              >
-                No sampled colors yet
-              </div>
-            )}
+            <ColorWheelPicker
+              value={libraryFilter.colorHex}
+              onChange={(hex) => setColorFilter(hex)}
+            />
           </div>
         )}
       </div>

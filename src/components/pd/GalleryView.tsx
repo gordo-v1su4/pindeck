@@ -1,5 +1,6 @@
 import { formatSref } from "@/lib/sref";
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import gsap from "gsap";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { PinIcon } from "@/components/ui/pindeck";
@@ -547,6 +548,24 @@ export function GalleryView({
     }
   };
 
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const staggerKey = `${displayMode}|${libraryFilter.colorHex}|${libraryFilter.genre}|${libraryFilter.style}|${libraryFilter.originalsOnly}|${libraryFilter.noOriginals}|${libraryFilter.hasSref}|${search}`;
+  const prevStaggerKey = useRef(staggerKey);
+
+  useEffect(() => {
+    if (!galleryRef.current || prevStaggerKey.current === staggerKey) return;
+    prevStaggerKey.current = staggerKey;
+    const sections = galleryRef.current.querySelectorAll<HTMLElement>(
+      ".pd-gallery-section-heading, .pd-gallery-grouped > section",
+    );
+    if (sections.length === 0) return;
+    gsap.fromTo(
+      sections,
+      { opacity: 0, y: 6 },
+      { opacity: 1, y: 0, duration: 0.22, stagger: 0.04, ease: "power2.out", clearProps: "transform,opacity" },
+    );
+  }, [staggerKey]);
+
   if (images === undefined) {
     return (
       <div
@@ -569,6 +588,7 @@ export function GalleryView({
   return (
     <>
       <div
+        ref={galleryRef}
         className="pd-scroll pd-gallery-scroll"
         style={{
           flex: 1,
