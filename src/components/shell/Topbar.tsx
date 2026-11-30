@@ -158,22 +158,6 @@ export function Topbar({
         <PinHotkey k="⌘K" />
       </div>
 
-      <div
-        className="pd-breadcrumb"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          fontSize: 11.5,
-          color: "var(--pd-ink-mute)",
-          marginLeft: 8,
-        }}
-      >
-        <span className="pd-mono">{view}</span>
-        <span style={{ color: "var(--pd-ink-faint)" }}>/</span>
-        <span>Pindeck Library</span>
-      </div>
-
       <div style={{ flex: 1 }} />
 
       {view === "table" ? (
@@ -226,12 +210,12 @@ export function Topbar({
                 color: (item.id === "filters" ? topFiltersOpen : topColumnsOpen)
                   ? "var(--pd-accent-ink)"
                   : "var(--pd-ink-dim)",
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: 500,
                 cursor: "pointer",
               }}
             >
-              <PinIcon name={item.icon} size={13} />
+              <PinIcon name={item.icon} size={12} />
               {item.label}
             </button>
           ))}
