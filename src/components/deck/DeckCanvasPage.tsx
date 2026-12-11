@@ -79,6 +79,19 @@ function imageAt(referenceImages: string[], index: number) {
   return referenceImages[index % referenceImages.length] ?? null;
 }
 
+/**
+ * Font size for a display heading that must never clip its longest word.
+ * Heavy uppercase display faces run ~0.72em per glyph, so the longest word is
+ * held inside `columnCqw` (container width units) and capped at `maxCqw`.
+ */
+function fitDisplaySize(text: string, maxCqw: number, columnCqw: number) {
+  const longestWord = text
+    .split(/\s+/)
+    .reduce((longest, word) => Math.max(longest, word.length), 1);
+  const fitted = columnCqw / (longestWord * 0.72);
+  return `${Math.min(maxCqw, fitted).toFixed(2)}cqw`;
+}
+
 function sectionLabel(block: BlockData, index: number) {
   return `${String(index + 1).padStart(2, "0")} ${block.title}`;
 }
@@ -123,7 +136,7 @@ function BlockFrame({
   return (
     <section
       className={cn(
-        "slide-block relative aspect-video overflow-hidden bg-black",
+        "slide-block relative aspect-video overflow-hidden bg-[color:var(--deck-bg)]",
         editable && "cursor-pointer",
         className,
       )}
@@ -132,7 +145,7 @@ function BlockFrame({
       data-selected={editable && selected ? "true" : undefined}
     >
       {editable ? (
-        <div className="pointer-events-none absolute right-4 top-4 z-20 font-mono text-[9px] uppercase tracking-[0.2em] text-white/32">
+        <div className="pointer-events-none absolute right-4 top-4 z-20 font-mono text-[9px] uppercase tracking-[0.2em] text-[color:var(--deck-text)]/32">
           {sectionLabel(block, index)}
         </div>
       ) : null}
@@ -153,7 +166,7 @@ function CanvasImage({
   if (!src) {
     return (
       <div
-        className={cn("h-full w-full bg-[#111114]", className)}
+        className={cn("h-full w-full bg-[color:var(--deck-surface)]", className)}
         style={style}
       />
     );
@@ -185,11 +198,16 @@ export function DeckCanvasPage({
   const accent = colors.accent || colors.primary || "#b86b40";
   const text = colors.text || "#ebe7de";
   const muted = colors.muted || "rgba(255,255,255,0.56)";
-  const base: CSSProperties = {
-    backgroundColor: colors.background || "#050506",
+  const background = colors.background || "#050506";
+  // Slides read these so the whole deck is graded to the chosen palette.
+  const base = {
+    backgroundColor: background,
     color: text,
     fontFamily: fonts.body,
-  };
+    "--deck-bg": background,
+    "--deck-surface": colors.surface || "#111114",
+    "--deck-text": text,
+  } as CSSProperties;
   const overlay = Math.max(0.18, Math.min(0.86, overlayStrength / 100));
   const visible = blocks.filter((block) => block.visible);
   if (visible.length === 0) {
@@ -228,7 +246,7 @@ export function DeckCanvasPage({
               editable={editable}
               onSelect={onSelectBlock}
             >
-              <div className="relative h-full bg-black">
+              <div className="relative h-full bg-[color:var(--deck-bg)]">
                 <CanvasImage
                   src={img}
                   className="absolute inset-[-4%] h-[108%] w-[108%] opacity-80 saturate-[1.08] contrast-[1.05]"
@@ -247,18 +265,20 @@ export function DeckCanvasPage({
                     PINDECK / {title || "Untitled deck"}
                   </div>
                   <h1
-                    className="max-w-[82%] text-balance font-black uppercase leading-[0.86] tracking-[-0.07em] text-white/90"
+                    className="max-w-[82%] text-balance font-black uppercase leading-[0.86] tracking-[-0.07em] text-[color:var(--deck-text)]/90"
                     style={{
                       fontFamily: fonts.display,
-                      fontSize: compactTitle
-                        ? "clamp(2.15rem, 8.2cqw, 4.9rem)"
-                        : "clamp(3rem, 12cqw, 6.5rem)",
+                      fontSize: fitDisplaySize(
+                        displayTitle,
+                        compactTitle ? 8.2 : 12,
+                        70,
+                      ),
                     }}
                   >
                     {displayTitle}
                   </h1>
                   <p
-                    className="mt-4 max-w-[58cqw] text-[clamp(0.65rem,1.45cqw,0.95rem)] italic leading-relaxed text-white/62"
+                    className="mt-4 max-w-[58cqw] text-[clamp(0.65rem,1.45cqw,0.95rem)] italic leading-relaxed text-[color:var(--deck-text)]/62"
                     style={{ fontFamily: fonts.serif }}
                   >
                     {block.content}
@@ -283,7 +303,7 @@ export function DeckCanvasPage({
               editable={editable}
               onSelect={onSelectBlock}
             >
-              <div className="grid h-full grid-cols-[0.95fr_1.55fr] bg-black">
+              <div className="grid h-full grid-cols-[0.95fr_1.55fr] bg-[color:var(--deck-bg)]">
                 <div
                   className="relative overflow-hidden"
                   style={{ backgroundColor: accent }}
@@ -312,7 +332,7 @@ export function DeckCanvasPage({
                   >
                     “{block.content}”
                   </p>
-                  <div className="mt-8 flex flex-wrap gap-2 font-mono text-[9px] uppercase tracking-[0.18em] text-white/45">
+                  <div className="mt-8 flex flex-wrap gap-2 font-mono text-[9px] uppercase tracking-[0.18em] text-[color:var(--deck-text)]/45">
                     <span
                       className="border px-2 py-1"
                       style={{ borderColor: accent, color: accent }}
@@ -343,7 +363,7 @@ export function DeckCanvasPage({
               editable={editable}
               onSelect={onSelectBlock}
             >
-              <div className="flex h-full flex-col bg-black p-[4%]">
+              <div className="flex h-full flex-col bg-[color:var(--deck-bg)] p-[4%]">
                 <div className="mb-5 flex items-center gap-4">
                   <div
                     className="font-mono text-[10px] uppercase tracking-[0.24em]"
@@ -370,7 +390,7 @@ export function DeckCanvasPage({
                     <div
                       key={stillIndex}
                       className={cn(
-                        "relative overflow-hidden bg-[#111]",
+                        "relative overflow-hidden bg-[color:var(--deck-surface)]",
                         stillIndex === 0 && dense
                           ? "col-span-2 row-span-2"
                           : "",
@@ -379,7 +399,7 @@ export function DeckCanvasPage({
                       <div className="aspect-video">
                         <CanvasImage src={src} className="saturate-[0.96]" />
                       </div>
-                      <span className="absolute left-2 top-2 bg-black/55 px-1.5 py-0.5 font-mono text-[8px] tracking-[0.12em] text-white/70">
+                      <span className="absolute left-2 top-2 bg-black/55 px-1.5 py-0.5 font-mono text-[8px] tracking-[0.12em] text-[color:var(--deck-text)]/70">
                         {String(stillIndex + 1).padStart(2, "0")}/06
                       </span>
                     </div>
@@ -406,8 +426,8 @@ export function DeckCanvasPage({
               editable={editable}
               onSelect={onSelectBlock}
             >
-              <div className="grid h-full grid-cols-[0.9fr_1.25fr] items-center gap-[7%] bg-black px-[7%] py-[6%]">
-                <div className="relative aspect-[4/5] overflow-hidden bg-[#111]">
+              <div className="grid h-full grid-cols-[0.9fr_1.25fr] items-center gap-[7%] bg-[color:var(--deck-bg)] px-[7%] py-[6%]">
+                <div className="relative aspect-[4/5] overflow-hidden bg-[color:var(--deck-surface)]">
                   <CanvasImage src={img} className="grayscale contrast-110" />
                   <div className="absolute inset-0 bg-black/10" />
                 </div>
@@ -419,8 +439,11 @@ export function DeckCanvasPage({
                     {sectionLabel(block, index)}
                   </div>
                   <h2
-                    className="text-[clamp(2.2rem,8cqw,5rem)] font-black uppercase leading-[0.88] tracking-[-0.06em]"
-                    style={{ fontFamily: fonts.display }}
+                    className="font-black uppercase leading-[0.88] tracking-[-0.06em]"
+                    style={{
+                      fontFamily: fonts.display,
+                      fontSize: fitDisplaySize(block.title, 8, 44),
+                    }}
                   >
                     {block.title}
                   </h2>
@@ -428,7 +451,7 @@ export function DeckCanvasPage({
                     className="my-6 h-0.5 w-16"
                     style={{ backgroundColor: accent }}
                   />
-                  <p className="max-w-[48cqw] text-[clamp(0.65rem,1.35cqw,0.9rem)] leading-relaxed text-white/72">
+                  <p className="max-w-[48cqw] text-[clamp(0.65rem,1.35cqw,0.9rem)] leading-relaxed text-[color:var(--deck-text)]/72">
                     {block.content}
                   </p>
                 </div>
@@ -447,7 +470,7 @@ export function DeckCanvasPage({
               editable={editable}
               onSelect={onSelectBlock}
             >
-              <div className="grid h-full grid-cols-[0.9fr_1.4fr] items-center gap-[6%] bg-black px-[6%] py-[5%]">
+              <div className="grid h-full grid-cols-[0.9fr_1.4fr] items-center gap-[6%] bg-[color:var(--deck-bg)] px-[6%] py-[5%]">
                 <div>
                   <div
                     className="mb-4 font-mono text-[10px] uppercase tracking-[0.24em]"
@@ -469,7 +492,7 @@ export function DeckCanvasPage({
                   {[img, next, third, fourth].map((src, stillIndex) => (
                     <div
                       key={stillIndex}
-                      className="aspect-video overflow-hidden bg-[#111]"
+                      className="aspect-video overflow-hidden bg-[color:var(--deck-surface)]"
                     >
                       <CanvasImage src={src} />
                     </div>
@@ -490,7 +513,7 @@ export function DeckCanvasPage({
               editable={editable}
               onSelect={onSelectBlock}
             >
-              <div className="relative flex h-full items-center justify-center bg-black px-[8%] py-[6%] text-center">
+              <div className="relative flex h-full items-center justify-center bg-[color:var(--deck-bg)] px-[8%] py-[6%] text-center">
                 <div
                   className="absolute left-1/2 top-8 h-12 w-px"
                   style={{ backgroundColor: accent }}
@@ -524,7 +547,7 @@ export function DeckCanvasPage({
               editable={editable}
               onSelect={onSelectBlock}
             >
-              <div className="relative flex h-full items-center justify-center overflow-hidden bg-black text-center">
+              <div className="relative flex h-full items-center justify-center overflow-hidden bg-[color:var(--deck-bg)] text-center">
                 <CanvasImage
                   src={img}
                   className="absolute inset-0 opacity-45"
@@ -532,12 +555,15 @@ export function DeckCanvasPage({
                 <div className="absolute inset-0 bg-black/62" />
                 <div className="relative z-10 px-[6%]">
                   <h2
-                    className="text-balance text-[clamp(2rem,7cqw,5rem)] font-black uppercase leading-[0.9] tracking-[-0.06em]"
-                    style={{ fontFamily: fonts.display }}
+                    className="text-balance font-black uppercase leading-[0.9] tracking-[-0.06em]"
+                    style={{
+                      fontFamily: fonts.display,
+                      fontSize: fitDisplaySize(block.content, 7, 84),
+                    }}
                   >
                     {block.content}
                   </h2>
-                  <div className="mt-8 font-mono text-[10px] uppercase tracking-[0.24em] text-white/55">
+                  <div className="mt-8 font-mono text-[10px] uppercase tracking-[0.24em] text-[color:var(--deck-text)]/55">
                     Pindeck studio
                   </div>
                 </div>
@@ -555,7 +581,7 @@ export function DeckCanvasPage({
             editable={editable}
             onSelect={onSelectBlock}
           >
-            <div className="h-full bg-black px-[7%] py-[5%]">
+            <div className="h-full bg-[color:var(--deck-bg)] px-[7%] py-[5%]">
               <div
                 className="mb-4 font-mono text-[10px] uppercase tracking-[0.24em]"
                 style={{ color: accent }}
@@ -568,7 +594,7 @@ export function DeckCanvasPage({
               >
                 {block.title}
               </h2>
-              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/65">
+              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[color:var(--deck-text)]/65">
                 {block.content}
               </p>
             </div>

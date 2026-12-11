@@ -215,9 +215,6 @@
   content: "";
 }
 
-.deck-scope [class*="snap-y"] .slide-block {
-  background: #050507;
-}
 
 @media (max-width: 1023px) {
   .deck-scope {
@@ -249,5 +246,56 @@
   .deck-scope *::after {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;
+  }
+}
+
+/* Palette source chips (Image + presets) */
+.deck-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.025);
+  padding: 4px 9px 4px 5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.deck-chip:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.deck-chip:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--pd-accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.deck-chip--active {
+  border-color: color-mix(in srgb, var(--pd-accent) 45%, transparent);
+  background: var(--pd-accent-soft);
+  color: var(--pd-accent-ink);
+}
+
+.deck-chip__dot {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-swatch,
+  .deck-chip {
+    transition: none;
   }
 }

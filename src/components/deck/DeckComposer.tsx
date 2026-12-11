@@ -14,6 +14,13 @@ import { toast } from "sonner";
 import "./DeckComposer.css";
 import { DeckCanvasPage } from "./DeckCanvasPage";
 import { DeckSection } from "./DeckSection";
+import { DeckPresenter } from "./DeckPresenter";
+import type { PresenterSlide } from "./DeckPresenter";
+import {
+  exportDeckPdf,
+  nextPaint,
+  sanitizePdfFileName,
+} from "./exportDeckPdf";
 import type {
   BlockData,
   ColorPalette,
@@ -33,6 +40,7 @@ import {
   blocksFromSchema,
   blocksToSchema,
   paletteFromSchema,
+  paletteSourceFromSchema,
   paletteToSchema,
   parseFontStyle,
   parseLayoutVariant,
@@ -40,6 +48,7 @@ import {
   parseStyleVariant,
   slidesFromReferenceImages,
 } from "./deckPersistence";
+import type { PaletteSource } from "./deckPersistence";
 
 type DeckSlide = {
   imageId: Id<"images">;
@@ -85,10 +94,6 @@ export type DeckDetail = {
 };
 
 type ScrollFx = "parallax" | "snap" | "kinetic" | "dolly" | "sequence";
-
-type ColorPickerInput = HTMLInputElement & {
-  showPicker?: () => void;
-};
 
 const FONT_OPTIONS: Array<{
   id: FontStyle;
@@ -547,9 +552,7 @@ export function DeckComposer({
   );
 
   const previewRef = useRef<HTMLDivElement>(null);
-  const presentationRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const colorInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState(deck.title);
   const [referenceImages, setReferenceImages] = useState<string[]>(
@@ -557,9 +560,13 @@ export function DeckComposer({
   );
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [colors, setColors] = useState<ColorPalette>(stylePresets.cinematic);
-  const [editingColor, setEditingColor] = useState<keyof ColorPalette | null>(
-    null,
-  );
+  /** Where the palette comes from; the hero still is re-sampled only for "image". */
+  const [paletteSource, setPaletteSourceState] = useState<PaletteSource>("image");
+  const paletteSourceRef = useRef<PaletteSource>("image");
+  const setPaletteSource = useCallback((source: PaletteSource) => {
+    paletteSourceRef.current = source;
+    setPaletteSourceState(source);
+  }, []);
   const [blocks, setBlocks] = useState<BlockData[]>(() =>
     buildDeckBlocks(deck.title, sourceImageTitles),
   );
@@ -596,6 +603,7 @@ export function DeckComposer({
     setBlocks(buildDeckBlocks(deck.title, sourceImageTitles));
     setStyleVariant("cinematic");
     setColors(stylePresets.cinematic);
+    setPaletteSource("image");
     setFontStyle("agency");
     setLayoutVariant("editorial");
     setScrollFx("parallax");
@@ -603,7 +611,7 @@ export function DeckComposer({
     setOverlayVariation(32);
     setOverlaySeed(0);
     setSelectedBlockId("1");
-  }, [sourceImages, deck.title, sourceImageTitles]);
+  }, [sourceImages, deck.title, sourceImageTitles, setPaletteSource]);
 
   /** URL for palette sampling: active strip cell, else first filled slot */
   const heroSampleUrl = useMemo(() => {
@@ -685,6 +693,7 @@ export function DeckComposer({
       setColors(
         paletteFromSchema(deck.palette, stylePresets[parseStyleVariant(deck.templateName)]),
       );
+      setPaletteSource(paletteSourceFromSchema(deck.palette));
     } else {
       try {
         const savedRaw = localStorage.getItem(storageKey);
@@ -752,6 +761,7 @@ export function DeckComposer({
     deck.overlayVariation,
     deck.overlaySeed,
     deck.fontFamily,
+    setPaletteSource,
   ]);
 
   /**
@@ -760,14 +770,17 @@ export function DeckComposer({
    * so stale DB swatches don’t override a correct client read.
    */
   useEffect(() => {
+    if (paletteSource !== "image") return;
     let cancelled = false;
+    const stillSampling = () =>
+      !cancelled && paletteSourceRef.current === "image";
 
     void (async () => {
       const url = heroSampleUrl;
       if (url?.startsWith("http") || url?.startsWith("data:")) {
         try {
           const extracted = await extractColors(url);
-          if (!cancelled) setColors(withAliases(extracted));
+          if (stillSampling()) setColors(withAliases(extracted));
           return;
         } catch {
           /* try Convex palette */
@@ -779,7 +792,7 @@ export function DeckComposer({
           const merged = withAliases(
             paletteFromDominantHexes(activeHeroDominantHexes),
           );
-          if (!cancelled) setColors(merged);
+          if (stillSampling()) setColors(merged);
         } catch {
           /* keep preset */
         }
@@ -792,6 +805,7 @@ export function DeckComposer({
   }, [
     deck._id,
     heroSampleUrl,
+    paletteSource,
     activeHeroDominantHexes?.join("|") ?? "",
   ]);
 
@@ -813,7 +827,7 @@ export function DeckComposer({
             overlay: overlayStrength,
             overlayVariation,
             overlaySeed,
-            palette: paletteToSchema(colors),
+            palette: paletteToSchema(colors, paletteSource),
             fontFamily: fontStyle,
             blocks: blocksToSchema(blocks),
             slides,
@@ -852,111 +866,10 @@ export function DeckComposer({
     overlaySeed,
     selectedBlockId,
     colors,
+    paletteSource,
     urlToSlide,
     updateDeck,
   ]);
-
-  useEffect(() => {
-    if (!isPreviewOpen || !presentationRef.current) return;
-
-    let cleanup: (() => void) | undefined;
-    let cancelled = false;
-
-    void (async () => {
-      const [{ gsap }, { ScrollTrigger }] = await Promise.all([
-        import("gsap"),
-        import("gsap/ScrollTrigger"),
-      ]);
-
-      if (cancelled || !presentationRef.current) return;
-
-      gsap.registerPlugin(ScrollTrigger);
-
-      const scroller = presentationRef.current;
-      const sections = Array.from(
-        scroller.querySelectorAll<HTMLElement>('[data-gsap="section"]'),
-      );
-
-      const context = gsap.context(() => {
-        sections.forEach((section) => {
-          const copy = Array.from(
-            section.querySelectorAll<HTMLElement>("h1, h2, p, span"),
-          );
-          const media = Array.from(
-            section.querySelectorAll<HTMLElement>("img"),
-          );
-
-          gsap.fromTo(
-            section,
-            { autoAlpha: 0.58, y: 32 },
-            {
-              autoAlpha: 1,
-              y: 0,
-              ease: "power2.out",
-              scrollTrigger: {
-                trigger: section,
-                scroller,
-                start: "top 88%",
-                end: "top 34%",
-                scrub: 0.45,
-              },
-            },
-          );
-
-          if (copy.length > 0) {
-            gsap.fromTo(
-              copy,
-              { autoAlpha: 0, y: 38 },
-              {
-                autoAlpha: 1,
-                y: 0,
-                duration: 0.85,
-                ease: "power3.out",
-                stagger: 0.05,
-                scrollTrigger: {
-                  trigger: section,
-                  scroller,
-                  start: "top 72%",
-                  toggleActions: "play none none reverse",
-                },
-              },
-            );
-          }
-
-          if (media.length > 0) {
-            gsap.fromTo(
-              media,
-              { scale: 1.08, autoAlpha: 0.82 },
-              {
-                scale: 1,
-                autoAlpha: 1,
-                ease: "none",
-                stagger: 0.04,
-                scrollTrigger: {
-                  trigger: section,
-                  scroller,
-                  start: "top bottom",
-                  end: "bottom top",
-                  scrub: 0.8,
-                },
-              },
-            );
-          }
-        });
-
-        ScrollTrigger.refresh();
-      }, scroller);
-
-      cleanup = () => {
-        context.revert();
-      };
-    })();
-
-    return () => {
-      cancelled = true;
-      cleanup?.();
-    };
-  }, [isPreviewOpen]);
 
   const handleImageUpload = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1079,38 +992,32 @@ export function DeckComposer({
 
   const handleColorChange = useCallback(
     (key: keyof ColorPalette, value: string) => {
+      setPaletteSource("custom");
       setColors((previous) =>
         withAliases({
           ...previous,
+          // Keep the dark/light aliases in step with the slots they mirror.
+          ...(key === "background" ? { dark: value } : {}),
+          ...(key === "text" ? { light: value } : {}),
           [key]: value,
         }),
       );
     },
-    [],
+    [setPaletteSource],
   );
 
-  const openColorEditor = useCallback(
-    (key: keyof ColorPalette, value: string) => {
-      setEditingColor(key);
-
-      const input = colorInputRef.current as ColorPickerInput | null;
-      if (!input) return;
-
-      input.value = value;
-
-      try {
-        if (typeof input.showPicker === "function") {
-          input.showPicker();
-          return;
-        }
-      } catch {
-        // Fall back to the standard click-triggered picker below.
-      }
-
-      input.click();
+  const applyStylePreset = useCallback(
+    (variant: StyleVariant) => {
+      setStyleVariant(variant);
+      setPaletteSource(variant);
+      setColors(stylePresets[variant]);
     },
-    [],
+    [setPaletteSource],
   );
+
+  const matchHeroImage = useCallback(() => {
+    setPaletteSource("image");
+  }, [setPaletteSource]);
 
   const toggleBlockLock = useCallback((blockId: string) => {
     setBlocks((previous) =>
@@ -1179,85 +1086,49 @@ export function DeckComposer({
   }, [storageKey, resetToDeckDefaults]);
 
   const exportToPDF = useCallback(async () => {
-    if (!previewRef.current) return;
+    if (!previewRef.current || isExporting) return;
 
     setIsExporting(true);
-    toast.info("Generating PDF...");
+    const toastId = toast.loading("Preparing PDF…");
 
     try {
-      const element = previewRef.current;
-      const allSlides = element.querySelectorAll(".slide-block");
-      const contentSlides: HTMLElement[] = [];
+      // Re-render the canvas without selection chrome before capturing.
+      await nextPaint();
 
-      allSlides.forEach((slide) => {
-        const node = slide as HTMLElement;
-        if (node.offsetHeight > 100) {
-          contentSlides.push(node);
-        }
-      });
+      const slides = Array.from(
+        previewRef.current.querySelectorAll<HTMLElement>(".slide-block"),
+      ).filter((node) => node.offsetHeight > 0);
 
-      if (contentSlides.length === 0) {
-        toast.error("No slides to export");
-        setIsExporting(false);
+      if (slides.length === 0) {
+        toast.error("No visible slides to export", { id: toastId });
         return;
       }
 
-      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import("html2canvas"),
-        import("jspdf"),
-      ]);
-
-      const pageWidth = 1920;
-      const pageHeight = 1080;
-      const pdf = new jsPDF({
-        orientation: "landscape",
-        unit: "px",
-        format: [pageWidth, pageHeight],
+      const result = await exportDeckPdf({
+        slides,
+        fileName: sanitizePdfFileName(title || deck.title || "deck"),
+        backgroundColor: colors.background,
+        onProgress: (current, total) => {
+          toast.loading(`Rendering slide ${current} of ${total}…`, {
+            id: toastId,
+          });
+        },
       });
 
-      for (let index = 0; index < contentSlides.length; index += 1) {
-        const slide = contentSlides[index];
-        const canvas = await html2canvas(slide, {
-          scale: 2,
-          useCORS: true,
-          allowTaint: true,
-          backgroundColor: colors.background,
-          logging: false,
-        });
-
-        const ratio = Math.min(
-          pageWidth / canvas.width,
-          pageHeight / canvas.height,
-        );
-        const finalWidth = canvas.width * ratio;
-        const finalHeight = canvas.height * ratio;
-        const x = (pageWidth - finalWidth) / 2;
-        const y = (pageHeight - finalHeight) / 2;
-
-        if (index > 0) {
-          pdf.addPage([pageWidth, pageHeight], "landscape");
-        }
-
-        pdf.setFillColor(colors.background);
-        pdf.rect(0, 0, pageWidth, pageHeight, "F");
-        pdf.addImage(
-          canvas.toDataURL("image/png"),
-          "PNG",
-          x,
-          y,
-          finalWidth,
-          finalHeight,
-        );
-      }
-
-      pdf.save(`${title || deck.title || "deck"}.pdf`);
-      toast.success(`PDF exported (${contentSlides.length} pages)`);
-    } catch {
-      toast.error("Failed to export PDF");
+      toast.success(
+        result.missingImages > 0
+          ? `PDF exported (${result.pages} pages). ${result.missingImages} image${result.missingImages === 1 ? "" : "s"} could not be embedded.`
+          : `PDF exported (${result.pages} pages)`,
+        { id: toastId },
+      );
+    } catch (error) {
+      console.error("[deck] PDF export failed", error);
+      const reason = error instanceof Error ? error.message : String(error);
+      toast.error(`Failed to export PDF: ${reason}`, { id: toastId });
     } finally {
       setIsExporting(false);
     }
-  }, [colors.background, deck.title, title]);
+  }, [colors.background, deck.title, isExporting, title]);
 
   const visibleBlocks = useMemo(
     () => blocks.filter((block) => block.visible),
@@ -1320,6 +1191,50 @@ export function DeckComposer({
     [visibleBlocks, deck._id, overlaySeed, overlayStrength, overlayVariation],
   );
 
+  const presentationSlides = useMemo<PresenterSlide[]>(
+    () =>
+      visibleBlocks
+        .map((block, index) => ({ block, index }))
+        // Dividers are thin rules in the canvas, not frames worth stopping on.
+        .filter(({ block }) => block.type !== "divider")
+        .map(({ block, index }) => ({
+          key: `${block.id}-presentation`,
+          label: block.title,
+          node: (
+            <DeckSection
+              block={block}
+              index={index}
+              theme="cinematic"
+              colors={colors}
+              imageUrl={
+                referenceImages[index % Math.max(referenceImages.length, 1)] ??
+                null
+              }
+              referenceImages={referenceImages}
+              imageIndex={index}
+              fontStyle={fontStyle}
+              layoutVariant={block.layout === "B" ? "collage" : layoutVariant}
+              overlayOpacity={
+                overlayAssignments[index] ? overlayStrengths[index] : 0
+              }
+              overlayEnabled={overlayAssignments[index]}
+              overlayDirection={overlayDirections[index]}
+              isEditing={false}
+            />
+          ),
+        })),
+    [
+      colors,
+      fontStyle,
+      layoutVariant,
+      overlayAssignments,
+      overlayDirections,
+      overlayStrengths,
+      referenceImages,
+      visibleBlocks,
+    ],
+  );
+
   const chromeFont = "var(--pd-font-sans)" as const;
 
   return (
@@ -1334,18 +1249,6 @@ export function DeckComposer({
         }}
         className="hidden"
       />
-      <input
-        ref={colorInputRef}
-        type="color"
-        className="pointer-events-none fixed left-[-9999px] top-0 h-px w-px opacity-0"
-        onChange={(event) => {
-          if (editingColor) {
-            handleColorChange(editingColor, event.target.value);
-          }
-        }}
-        onBlur={() => setEditingColor(null)}
-      />
-
       <div className="flex min-h-0 flex-1 flex-row overflow-hidden">
         <aside
           className={cn(
@@ -1449,62 +1352,122 @@ export function DeckComposer({
               </section>
 
               <section className="space-y-3">
-                <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-zinc-500/90">
-                  Colors
+                <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-zinc-500/90">
+                    Colors
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--pd-accent-ink)]/80">
+                    {paletteSource === "image"
+                      ? "From image"
+                      : paletteSource === "custom"
+                        ? "Custom"
+                        : (STYLE_OPTIONS.find((o) => o.id === paletteSource)
+                            ?.label ?? "Preset")}
+                  </span>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {[
-                    {
-                      key: "primary" as const,
-                      label: "PRI",
-                      value: colors.primary,
-                    },
-                    {
-                      key: "secondary" as const,
-                      label: "SEC",
-                      value: colors.secondary,
-                    },
-                    {
-                      key: "accent" as const,
-                      label: "ACC",
-                      value: colors.accent,
-                    },
-                    {
-                      key: "tertiary" as const,
-                      label: "DAR",
-                      value: colors.tertiary,
-                    },
-                    {
-                      key: "surface" as const,
-                      label: "LIQ",
-                      value: colors.surface,
-                    },
-                  ].map((swatch) => (
-                    <button
-                      key={swatch.label}
-                      type="button"
-                      onClick={() => openColorEditor(swatch.key, swatch.value)}
-                      className="flex aspect-[1/1.15] w-full min-h-0 min-w-0 flex-col overflow-hidden rounded border border-white/[0.1] bg-black/30 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)]"
-                      title={swatch.label}
-                    >
-                      <div
-                        className="min-h-0 flex-1"
-                        style={{ backgroundColor: swatch.value }}
-                      />
-                      <div
-                        className="flex w-full shrink-0 items-center justify-center border-t border-black/55 py-1"
-                        style={{
-                          backgroundColor: `color-mix(in srgb, ${swatch.value} 22%, #070709)`,
-                          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
-                        }}
+                <div
+                  className="deck-palette-sources flex flex-wrap gap-1.5"
+                  role="radiogroup"
+                  aria-label="Palette source"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={paletteSource === "image"}
+                    onClick={matchHeroImage}
+                    title="Sample colors from the active reference still"
+                    className={cn(
+                      "deck-chip",
+                      paletteSource === "image" && "deck-chip--active",
+                    )}
+                  >
+                    <span
+                      className="deck-chip__dot"
+                      style={{
+                        background: heroSampleUrl
+                          ? `url("${heroSampleUrl}") center / cover`
+                          : colors.primary,
+                      }}
+                      aria-hidden
+                    />
+                    Image
+                  </button>
+                  {STYLE_OPTIONS.map((option) => {
+                    const preset = stylePresets[option.id];
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={paletteSource === option.id}
+                        onClick={() => applyStylePreset(option.id)}
+                        title={option.detail}
+                        className={cn(
+                          "deck-chip",
+                          paletteSource === option.id && "deck-chip--active",
+                        )}
                       >
-                        <span className="font-mono text-[7.5px] font-semibold uppercase tracking-[0.2em] text-zinc-400/85">
-                          {swatch.label}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                        <span
+                          className="deck-chip__dot"
+                          style={{
+                            background: `linear-gradient(135deg, ${preset.accent} 0 50%, ${preset.primary} 50% 100%)`,
+                          }}
+                          aria-hidden
+                        />
+                        {option.label}
+                      </button>
+                    );
+                  })}
                 </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { key: "primary", label: "Main" },
+                      { key: "secondary", label: "Alt" },
+                      { key: "accent", label: "Accent" },
+                      { key: "tertiary", label: "Tone" },
+                      { key: "background", label: "Base" },
+                      { key: "surface", label: "Panel" },
+                      { key: "text", label: "Type" },
+                      { key: "muted", label: "Muted" },
+                    ] as const
+                  ).map((swatch) => {
+                    const value = colors[swatch.key];
+                    return (
+                      <label
+                        key={swatch.key}
+                        className="deck-swatch group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[4px] border border-white/[0.09] bg-black/30 transition-[border-color,transform] hover:-translate-y-px hover:border-white/25 focus-within:border-[var(--pd-accent)]"
+                        title={`${swatch.label} · ${value} — click to edit`}
+                      >
+                        <span
+                          className="block aspect-[1.6/1] w-full"
+                          style={{ backgroundColor: value }}
+                        />
+                        <span className="flex items-center justify-between gap-1 border-t border-black/50 bg-[#0b0b0e] px-1.5 py-1">
+                          <span className="truncate text-[8px] font-semibold uppercase tracking-[0.14em] text-zinc-400/90">
+                            {swatch.label}
+                          </span>
+                          <span className="font-mono text-[7.5px] uppercase text-zinc-500/80 opacity-0 transition-opacity group-hover:opacity-100">
+                            {value.replace("#", "")}
+                          </span>
+                        </span>
+                        {/* Native picker sits over the swatch so a click always opens it. */}
+                        <input
+                          type="color"
+                          value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"}
+                          onChange={(event) =>
+                            handleColorChange(swatch.key, event.target.value)
+                          }
+                          aria-label={`${swatch.label} color`}
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-[9px] leading-relaxed text-white/30">
+                  Click a swatch to set it by hand. Image re-samples the active still.
+                </p>
               </section>
 
               <section className="space-y-3">
@@ -1957,12 +1920,12 @@ export function DeckComposer({
                   blocks={blocks}
                   colors={colors}
                   referenceImages={referenceImages}
-                  selectedBlockId={selectedBlockId}
+                  selectedBlockId={isExporting ? "" : selectedBlockId}
                   onSelectBlock={setSelectedBlockId}
                   fontStyle={fontStyle}
                   layoutVariant={layoutVariant}
                   overlayStrength={overlayStrength}
-                  editable={!isPreviewMode}
+                  editable={!isPreviewMode && !isExporting}
                 />
               </div>
             </div>
@@ -1971,61 +1934,14 @@ export function DeckComposer({
       </div>
 
       {isPreviewOpen && (
-        <div className="fixed inset-0 z-[120] bg-black/95">
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/8 bg-black/70 px-4 py-4 backdrop-blur-sm sm:px-6">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.28em] text-white/35">
-                Live presentation
-              </p>
-              <h3 className="mt-1 text-lg font-semibold text-white">{title}</h3>
-            </div>
-            <Button
-              size="1"
-              variant="soft"
-              color="gray"
-              onClick={() => setIsPreviewOpen(false)}
-            >
-              Close
-            </Button>
-          </div>
-
-          <div
-            ref={presentationRef}
-            className="h-[calc(100vh-78px)] overflow-y-auto snap-y snap-mandatory"
-          >
-            {visibleBlocks.map((block, index) => (
-              <div
-                key={`${block.id}-presentation`}
-                className="slide-block snap-start"
-              >
-                <DeckSection
-                  block={block}
-                  index={index}
-                  theme="cinematic"
-                  colors={colors}
-                  imageUrl={
-                    referenceImages[
-                      index % Math.max(referenceImages.length, 1)
-                    ] ?? null
-                  }
-                  referenceImages={referenceImages}
-                  imageIndex={index}
-                  fontStyle={fontStyle}
-                  layoutVariant={
-                    block.layout === "B" ? "collage" : layoutVariant
-                  }
-                  overlayOpacity={
-                    overlayAssignments[index] ? overlayStrengths[index] : 0
-                  }
-                  overlayEnabled={overlayAssignments[index]}
-                  overlayDirection={overlayDirections[index]}
-                  isEditing={false}
-                  dataGsap
-                />
-              </div>
-            ))}
-          </div>
-        </div>
+        <DeckPresenter
+          title={title}
+          fx={scrollFx}
+          accent={colors.accent}
+          background={colors.background}
+          onClose={() => setIsPreviewOpen(false)}
+          slides={presentationSlides}
+        />
       )}
     </div>
   );
