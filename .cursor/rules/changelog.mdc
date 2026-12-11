@@ -22,6 +22,11 @@ Rules:
 - Include follow-ups only when actionable.
 - Prefer one section per day.
 
+## 2026-12-11
+
+- **Deck:** PDF export moved from html2canvas to modern-screenshot (fixes "Failed to export PDF" from Tailwind v4 oklab/oklch colors); Present Live uses GSAP frame travel instead of CSS scroll-snap; Colors panel gets Image/preset chips and per-swatch pickers, palette source persisted on `decks.palette`.
+- **UI:** `@layer base` polish (focus rings, selection, hover timing), SmartImage fade-in.
+
 ## 2026-10-02
 
 - **Docs:** Privacy pass — no committed backend URLs; `.env.example` empty vars + `.env.local` note; AGENTS.md env rule.

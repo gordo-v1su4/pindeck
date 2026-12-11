@@ -60,7 +60,69 @@ function toPalette(partial: Omit<ColorPalette, "dark" | "light">): ColorPalette 
   };
 }
 
-/** Map dominance-ordered dominant hex swatches → full deck palette (5 UI swatches aligned with image mass). */
+function hexToRgb(hex: string): [number, number, number] {
+  const num = parseInt(hex.replace('#', ''), 16);
+  return [(num >> 16) & 0xff, (num >> 8) & 0xff, num & 0xff];
+}
+
+/** WCAG relative luminance (0–1). */
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** HSL saturation × a mid-lightness bonus: how "signature" a color reads. */
+function vividness(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((c) => c / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const lightness = (max + min) / 2;
+  if (max === min) return 0;
+  const saturation =
+    lightness > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min);
+  return saturation * (1 - Math.abs(lightness - 0.55));
+}
+
+/** Push `fg` toward `toward` until it reaches `minRatio` against `bg`. */
+function ensureContrast(
+  fg: string,
+  bg: string,
+  minRatio: number,
+  toward = '#ffffff',
+): string {
+  let color = fg;
+  for (let step = 0; step < 12 && contrastRatio(color, bg) < minRatio; step += 1) {
+    color = mix(color, toward, 0.18);
+  }
+  return color;
+}
+
+/** Darken until the color can sit behind light type as a slide background. */
+function ensureDark(hex: string, maxLuminance: number): string {
+  let color = hex;
+  for (let step = 0; step < 16 && relativeLuminance(color) > maxLuminance; step += 1) {
+    color = mix(color, '#000000', 0.2);
+  }
+  return color;
+}
+
+/**
+ * Map dominance-ordered dominant hex swatches → full deck palette.
+ *
+ * Primary/secondary/tertiary keep the image's color mass. The accent is the
+ * most vivid dominant (the still's "signature" color), lifted until it reads
+ * on the slide background. Background and surface are tinted darks from the
+ * image so slides feel graded to the reference instead of flat black.
+ */
 export function paletteFromDominantHexes(raw: string[]): ColorPalette {
   const hexColors = raw.map(normalizeHex).filter((h) => /^#[0-9a-f]{6}$/i.test(h));
   if (hexColors.length < 3) {
@@ -77,16 +139,28 @@ export function paletteFromDominantHexes(raw: string[]): ColorPalette {
     slots.push(slots[slots.length - 1]);
   }
 
-  const [primary, secondary, accent, tertiary, surfaceSlot] = slots;
+  const [primary, secondary, tertiary] = [slots[0], slots[1], slots[3]];
 
-  const background = adjustBrightness(sortedByLuminance[0], -30);
-  const surface = surfaceSlot;
-
-  const text = adjustBrightness(
-    sortedByLuminance[sortedByLuminance.length - 1],
-    14,
+  const background = ensureDark(
+    mix(sortedByLuminance[0], '#050506', 0.55),
+    0.012,
   );
-  const muted = mix(text, accent, 0.32);
+  const surface = ensureDark(mix(background, secondary, 0.22), 0.035);
+
+  const signature =
+    [...hexColors].sort((a, b) => vividness(b) - vividness(a))[0] ?? slots[2];
+  const accent = ensureContrast(
+    vividness(signature) > 0.12 ? signature : slots[2],
+    background,
+    4.5,
+  );
+
+  const text = ensureContrast(
+    mix(sortedByLuminance[sortedByLuminance.length - 1], '#f6f4ef', 0.7),
+    background,
+    12,
+  );
+  const muted = ensureContrast(mix(text, accent, 0.28), background, 6);
   const border = mix(secondary, text, 0.38);
 
   return toPalette({

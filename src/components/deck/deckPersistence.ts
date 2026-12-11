@@ -64,7 +64,32 @@ export function blocksFromSchema(
   }));
 }
 
-export function paletteToSchema(colors: ColorPalette): string[] {
+/**
+ * Where the deck palette came from. Stored as a tagged 10th entry on
+ * `decks.palette` (`source:image`) so no schema change is needed; readers
+ * only use indexes 0–8.
+ */
+export type PaletteSource = "image" | "custom" | StyleVariant;
+
+const PALETTE_SOURCE_PREFIX = "source:";
+
+export function paletteSourceFromSchema(
+  palette: string[] | undefined,
+): PaletteSource {
+  const tag = palette?.find((entry) => entry.startsWith(PALETTE_SOURCE_PREFIX));
+  const value = tag?.slice(PALETTE_SOURCE_PREFIX.length);
+  if (value === "image" || value === "custom") return value;
+  if (value && ["cinematic", "bold", "minimal", "noir", "neon"].includes(value)) {
+    return value as StyleVariant;
+  }
+  // Decks saved before the tag existed always re-sampled from the hero image.
+  return "image";
+}
+
+export function paletteToSchema(
+  colors: ColorPalette,
+  source: PaletteSource = "image",
+): string[] {
   return [
     colors.primary,
     colors.secondary,
@@ -75,6 +100,7 @@ export function paletteToSchema(colors: ColorPalette): string[] {
     colors.text,
     colors.muted,
     colors.border,
+    `${PALETTE_SOURCE_PREFIX}${source}`,
   ];
 }
 

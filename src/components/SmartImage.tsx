@@ -39,6 +39,7 @@ export function SmartImage({
   );
   const [activated, setActivated] = useState(!lazy);
   const src = !lazy || activated ? candidates[candidateIndex] : undefined;
+  const [loadedSrc, setLoadedSrc] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!lazy || activated || !imageRef.current) return;
@@ -63,7 +64,10 @@ export function SmartImage({
       alt={alt}
       loading={loading ?? (lazy ? "lazy" : "eager")}
       decoding={decoding}
+      data-smart-image=""
+      data-loaded={src !== undefined && loadedSrc === src ? "true" : undefined}
       onLoad={(event) => {
+        setLoadedSrc(event.currentTarget.getAttribute("src") ?? undefined);
         onLoad?.(event);
       }}
       onError={(event) => {

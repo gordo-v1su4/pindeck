@@ -377,7 +377,7 @@ function ImageFrame({
           )}
         />
       ) : (
-        <div className="h-full w-full bg-[#111]" />
+        <div className="h-full w-full bg-[color:var(--deck-surface)]" />
       )}
       {src && overlayEnabled && (overlayOpacity ?? 0) > 0 ? (
         <div
@@ -417,7 +417,7 @@ export function DeckSection({
     switch (blockType) {
       case "hero":
         return (
-          <div className="relative flex h-[56.25vw] w-full flex-col justify-end overflow-hidden bg-[#050505]">
+          <div className="relative flex h-[56.25vw] w-full flex-col justify-end overflow-hidden bg-[color:var(--deck-bg)]">
             <ImageFrame
               src={mainImg}
               alt={block.title}
@@ -426,9 +426,9 @@ export function DeckSection({
               overlayEnabled={overlayEnabled}
               overlayOpacity={overlayOpacity}
               overlayDirection={overlayDirection}
-              overlayClassName="bg-gradient-to-t from-[#050505] via-transparent to-transparent"
+              overlayClassName="bg-gradient-to-t from-[color:var(--deck-bg)] via-transparent to-transparent"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[color:var(--deck-bg)] via-transparent to-transparent" />
             <div className="relative z-10 flex items-end justify-between px-[6vw] pb-[4vw]">
               <FitText
                 as="h1"
@@ -464,7 +464,7 @@ export function DeckSection({
         );
       case "text":
         return (
-          <div className="flex h-[56.25vw] w-full items-center bg-[#050505] px-[10vw]">
+          <div className="flex h-[56.25vw] w-full items-center bg-[color:var(--deck-bg)] px-[10vw]">
             <div className="grid w-full grid-cols-[1fr_1.5fr] items-center gap-[8vw]">
               <div className="flex flex-col">
                 <FitText
@@ -501,7 +501,7 @@ export function DeckSection({
         );
       case "split":
         return (
-          <div className="flex h-[56.25vw] w-full items-center justify-between overflow-hidden bg-[#050505]">
+          <div className="flex h-[56.25vw] w-full items-center justify-between overflow-hidden bg-[color:var(--deck-bg)]">
             <div className="relative z-10 flex w-[45%] flex-col gap-[2vw] pl-[8vw] pr-[4vw]">
               <FitText
                 as="span"
@@ -529,7 +529,7 @@ export function DeckSection({
                 overlayOpacity={overlayOpacity}
                 overlayDirection={overlayDirection}
               />
-              <div className="absolute bottom-[-2vw] left-[-4vw] bg-[#050505] p-[2vw]">
+              <div className="absolute bottom-[-2vw] left-[-4vw] bg-[color:var(--deck-bg)] p-[2vw]">
                 <FitText
                   as="h2"
                   className={fonts.heading}
@@ -544,7 +544,7 @@ export function DeckSection({
         );
       case "card":
         return (
-          <div className="flex h-[56.25vw] w-full flex-col justify-center bg-[#050505] px-[8vw]">
+          <div className="flex h-[56.25vw] w-full flex-col justify-center bg-[color:var(--deck-bg)] px-[8vw]">
             <FitText
               as="h2"
               className={cn(fonts.heading, "mb-[4vw] text-center")}
@@ -556,7 +556,7 @@ export function DeckSection({
             <div className="grid grid-cols-3 gap-[2vw]">
               {[0, 1, 2].map((itemIndex) => (
                 <div key={itemIndex} className="flex flex-col gap-[1.5vw]">
-                  <div className="aspect-[4/3] overflow-hidden bg-[#111]">
+                  <div className="aspect-[4/3] overflow-hidden bg-[color:var(--deck-surface)]">
                     <ImageFrame
                       src={supplementalImages[itemIndex] ?? mainImg}
                       alt={`${block.title} ${itemIndex + 1}`}
@@ -584,11 +584,11 @@ export function DeckSection({
         );
       case "featured":
         return (
-          <div className="flex h-[56.25vw] w-full items-center gap-[6vw] bg-[#050505] px-[8vw]">
+          <div className="flex h-[56.25vw] w-full items-center gap-[6vw] bg-[color:var(--deck-bg)] px-[8vw]">
             <ImageFrame
               src={mainImg}
               alt={block.title}
-              className="relative h-[45vw] w-[40%] overflow-hidden bg-[#111]"
+              className="relative h-[45vw] w-[40%] overflow-hidden bg-[color:var(--deck-surface)]"
               imageClassName="opacity-90"
               grayscale
               overlayEnabled={overlayEnabled}
@@ -630,7 +630,7 @@ export function DeckSection({
       case "moodboard":
       case "gallery":
         return (
-          <div className="flex h-[56.25vw] w-full flex-col justify-center bg-[#050505] px-[8vw]">
+          <div className="flex h-[56.25vw] w-full flex-col justify-center bg-[color:var(--deck-bg)] px-[8vw]">
             <div className="mb-[3vw] flex items-end justify-between">
               <FitText
                 as="h2"
@@ -650,7 +650,7 @@ export function DeckSection({
               </FitText>
             </div>
             <div className="grid h-[30vw] grid-cols-4 gap-[1vw]">
-              <div className="col-span-2 row-span-2 overflow-hidden bg-[#111]">
+              <div className="col-span-2 row-span-2 overflow-hidden bg-[color:var(--deck-surface)]">
                 <ImageFrame
                   src={supplementalImages[0] ?? mainImg}
                   alt={block.title}
@@ -695,7 +695,7 @@ export function DeckSection({
       case "statement":
       case "impact":
         return (
-          <div className="flex h-[56.25vw] w-full flex-col items-center justify-center bg-[#050505] px-[15vw] text-center">
+          <div className="flex h-[56.25vw] w-full flex-col items-center justify-center bg-[color:var(--deck-bg)] px-[15vw] text-center">
             <FitText
               as="span"
               className={cn(fonts.label, "mb-[3vw] tracking-[0.5em]")}
@@ -720,7 +720,7 @@ export function DeckSection({
         );
       case "final":
         return (
-          <div className="relative flex h-[56.25vw] w-full items-center justify-center overflow-hidden bg-[#050505]">
+          <div className="relative flex h-[56.25vw] w-full items-center justify-center overflow-hidden bg-[color:var(--deck-bg)]">
             <ImageFrame
               src={mainImg}
               alt={block.title}
@@ -774,7 +774,7 @@ export function DeckSection({
                 PINDECK STUDIO
               </span>
             </div>
-            <div className="mb-[2vw] flex-1 overflow-hidden border border-white/10 bg-[#111]">
+            <div className="mb-[2vw] flex-1 overflow-hidden border border-white/10 bg-[color:var(--deck-surface)]">
               <ImageFrame
                 src={mainImg}
                 alt={block.title}
@@ -812,7 +812,7 @@ export function DeckSection({
                 FILM PROPOSAL
               </span>
             </div>
-            <div className="relative flex h-full w-[95%] flex-col overflow-hidden border-[0.2vw] border-white/10 bg-[#111] p-[2vw]">
+            <div className="relative flex h-full w-[95%] flex-col overflow-hidden border-[0.2vw] border-white/10 bg-[color:var(--deck-surface)] p-[2vw]">
               <ImageFrame
                 src={mainImg}
                 alt={block.title}
@@ -905,7 +905,7 @@ export function DeckSection({
                   {block.content}
                 </FitText>
               </div>
-              <div className="relative h-full overflow-hidden border-[0.2vw] border-white/10 bg-[#111]">
+              <div className="relative h-full overflow-hidden border-[0.2vw] border-white/10 bg-[color:var(--deck-surface)]">
                 <ImageFrame
                   src={mainImg}
                   alt={block.title}
@@ -947,7 +947,7 @@ export function DeckSection({
               </span>
             </div>
             <div className="grid h-full w-[95%] grid-cols-3 grid-rows-2 gap-[1.5vw]">
-              <div className="relative border-[0.2vw] border-white/10 bg-[#111]">
+              <div className="relative border-[0.2vw] border-white/10 bg-[color:var(--deck-surface)]">
                 <ImageFrame
                   src={supplementalImages[0] ?? mainImg}
                   alt={block.title}
@@ -979,7 +979,7 @@ export function DeckSection({
                   />
                 </FitText>
               </div>
-              <div className="flex items-center border-[0.2vw] border-white/10 bg-[#111] p-[2vw]">
+              <div className="flex items-center border-[0.2vw] border-white/10 bg-[color:var(--deck-surface)] p-[2vw]">
                 <FitText
                   as="p"
                   className={cn(fonts.body, "leading-[1.8]")}
@@ -1096,7 +1096,13 @@ export function DeckSection({
   return (
     <section
       data-gsap={dataGsap ? "section" : undefined}
-      className="relative overflow-hidden bg-black"
+      className="relative overflow-hidden bg-[color:var(--deck-bg)]"
+      style={
+        {
+          "--deck-bg": colors.background || "#050505",
+          "--deck-surface": colors.surface || "#111111",
+        } as CSSProperties
+      }
     >
       {layoutVariant === "editorial" ? renderLayoutA() : renderLayoutB()}
     </section>
