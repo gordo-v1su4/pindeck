@@ -1813,9 +1813,10 @@ export function DeckComposer({
               <button
                 onClick={() => void exportToPDF()}
                 disabled={isExporting}
+                aria-busy={isExporting}
                 className="rounded-[4px] border border-white/12 px-4 py-3 text-[12px] font-semibold text-white/72 transition-colors hover:text-white disabled:opacity-50"
               >
-                {isExporting ? "Exporting..." : "PDF"}
+                {isExporting ? "Exporting…" : "Export PDF"}
               </button>
               <button
                 onClick={resetToDefaults}
