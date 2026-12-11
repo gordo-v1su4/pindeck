@@ -83,13 +83,24 @@ export function DeckPresenter({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Keep the track parked on the active frame when the window resizes.
+  // Keep the track parked on the active frame when the window resizes. A
+  // transition in flight targets the old frame height, so stop it first and
+  // reset what it was animating.
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
     const gsap = gsapRef.current;
     const y = -activeRef.current * stageHeight;
     if (gsap) {
+      gsap.killTweensOf(track);
+      const inners = frameRefs.current
+        .map((frame) => frame?.querySelector<HTMLElement>("[data-frame-inner]"))
+        .filter((inner): inner is HTMLElement => Boolean(inner));
+      if (inners.length > 0) {
+        gsap.killTweensOf(inners);
+        gsap.set(inners, { clearProps: "transform,opacity,visibility,filter" });
+      }
+      animatingRef.current = false;
       gsap.set(track, { y });
     } else {
       track.style.transform = `translate3d(0, ${y}px, 0)`;
@@ -227,7 +238,9 @@ export function DeckPresenter({
         onComplete: () => {
           animatingRef.current = false;
           if (outgoingInner) {
-            gsap.set(outgoingInner, { clearProps: "transform,opacity,filter" });
+            gsap.set(outgoingInner, {
+              clearProps: "transform,opacity,visibility,filter",
+            });
           }
         },
       });

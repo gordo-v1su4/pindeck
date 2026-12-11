@@ -28,6 +28,8 @@ This file reflects the stack currently used by the app. Versions should be valid
 - `@radix-ui/themes`, `@radix-ui/react-icons`
 - `sonner`
 - `clsx`, `tailwind-merge`
+- `gsap`: deck Present Live frame transitions and entry animations (`DeckPresenter`)
+- `modern-screenshot` + `jspdf`: deck PDF export (`exportDeckPdf.ts`). Do not go back to `html2canvas` — it throws on Tailwind v4 `oklab()`/`oklch()`/`color-mix()` computed colors.
 
 ## Dev Tooling
 
