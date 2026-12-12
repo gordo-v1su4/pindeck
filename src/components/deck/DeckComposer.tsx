@@ -789,6 +789,14 @@ export function DeckComposer({
     activeHeroDominantHexes?.join("|") ?? "",
   ]);
 
+  // The image lookup is rebuilt each time a save comes back from Convex.
+  // Read it through a ref so that echo alone never triggers another save
+  // (which looped forever and kept the status on "Unsaved").
+  const urlToSlideRef = useRef(urlToSlide);
+  useEffect(() => {
+    urlToSlideRef.current = urlToSlide;
+  }, [urlToSlide]);
+
   useEffect(() => {
     if (!hydratedRef.current) return;
 
@@ -797,7 +805,10 @@ export function DeckComposer({
       void (async () => {
         setSaveStatus("saving");
         try {
-          const slides = slidesFromReferenceImages(referenceImages, urlToSlide);
+          const slides = slidesFromReferenceImages(
+            referenceImages,
+            urlToSlideRef.current,
+          );
           await updateDeck({
             deckId: deck._id,
             title,
@@ -847,7 +858,6 @@ export function DeckComposer({
     selectedBlockId,
     colors,
     paletteSource,
-    urlToSlide,
     updateDeck,
   ]);
 

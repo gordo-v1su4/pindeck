@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { BlockData, ColorPalette, FontStyle, LayoutVariant, TitleStyle } from "./types";
 import { getTypographyCollection } from "./deckTypography";
@@ -48,19 +49,61 @@ function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
-/** Lines a text wraps to at `charsPerLine`, by whole words. */
-function wrapLines(text: string, charsPerLine: number) {
-  const words = text.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 1;
+type FontSpec = {
+  family: string;
+  weight: number;
+  italic: boolean;
+  /** Letter spacing in em, added per character. */
+  trackingEm: number;
+  uppercase: boolean;
+  /** Average glyph width in em, used until the font can be measured. */
+  fallbackEm: number;
+};
+
+let measureContext: CanvasRenderingContext2D | null | undefined;
+const measureCache = new Map<string, number>();
+
+/**
+ * Width of `word` in em in the given font. Measured with a canvas once the
+ * font has loaded (and cached), estimated from `fallbackEm` before that.
+ */
+function wordEm(word: string, spec: FontSpec): number {
+  const text = spec.uppercase ? word.toUpperCase() : word;
+  const tracking = spec.trackingEm * text.length;
+  if (typeof document === "undefined") {
+    return text.length * spec.fallbackEm + tracking;
+  }
+  const font = `${spec.italic ? "italic " : ""}${spec.weight} 100px ${spec.family}`;
+  const key = `${font}|${text}`;
+  const cached = measureCache.get(key);
+  if (cached !== undefined) return cached + tracking;
+  if (measureContext === undefined) {
+    measureContext = document.createElement("canvas").getContext("2d");
+  }
+  const loaded = document.fonts?.check?.(font) ?? false;
+  if (!measureContext || !loaded) {
+    // Estimate generously so text never overflows before the font arrives.
+    const capsWide = /[A-Z]/.test(text) && text === text.toUpperCase() ? 1.18 : 1;
+    return text.length * spec.fallbackEm * capsWide + tracking;
+  }
+  measureContext.font = font;
+  const em = measureContext.measureText(text).width / 100;
+  measureCache.set(key, em);
+  return em + tracking;
+}
+
+/** Lines `words` wrap to in a line `lineEm` wide. */
+function wrapLines(widths: number[], spaceEm: number, lineEm: number) {
+  if (widths.length === 0) return 1;
   let lines = 1;
   let used = 0;
-  for (const word of words) {
-    const need = used === 0 ? word.length : used + 1 + word.length;
-    if (need <= charsPerLine || used === 0) {
+  for (const width of widths) {
+    const need = used === 0 ? width : used + spaceEm + width;
+    if (need <= lineEm || used === 0) {
       used = need;
     } else {
       lines += 1;
-      used = word.length;
+      used = width;
     }
   }
   return lines;
@@ -72,23 +115,24 @@ function wrapLines(text: string, charsPerLine: number) {
  */
 function fitSize(
   text: string,
+  spec: FontSpec,
   maxCqw: number,
   widthCqw: number,
   heightCqw: number,
-  glyphEm: number,
   leading: number,
   minCqw = 1,
   maxLines = Number.POSITIVE_INFINITY,
 ) {
-  const longestWord = text
-    .split(/\s+/)
-    .reduce((longest, word) => Math.max(longest, word.length), 1);
-  let size = Math.min(maxCqw, widthCqw / (longestWord * glyphEm));
+  const words = text.split(/\s+/).filter(Boolean);
+  const widths = words.map((word) => wordEm(word, spec));
+  const spaceEm = 0.28 + spec.trackingEm;
+  const longest = Math.max(0.5, ...widths);
+  // 4% headroom for kerning and rendering differences.
+  let size = Math.min(maxCqw, (widthCqw * 0.96) / longest);
   while (size > minCqw) {
-    const charsPerLine = Math.max(1, Math.floor(widthCqw / (size * glyphEm)));
-    const lines = wrapLines(text, charsPerLine);
+    const lines = wrapLines(widths, spaceEm, (widthCqw * 0.96) / size);
     if (lines <= maxLines && lines * size * leading <= heightCqw) break;
-    size *= 0.94;
+    size *= 0.95;
   }
   return Math.max(minCqw, size);
 }
@@ -102,9 +146,14 @@ function displayType(
   heightCqw = 56,
   maxLines?: number,
 ): CSSProperties {
-  const caseFactor = t.displayCase === "uppercase" ? 1 : 0.86;
-  const tracking = Number.parseFloat(t.displayTracking) || 0;
-  const glyphEm = Math.max(0.3, t.widthFactor * caseFactor + tracking);
+  const spec: FontSpec = {
+    family: t.display,
+    weight: t.displayWeight,
+    italic: t.displayItalic,
+    trackingEm: Number.parseFloat(t.displayTracking) || 0,
+    uppercase: t.displayCase === "uppercase",
+    fallbackEm: t.widthFactor,
+  };
   return {
     fontFamily: t.display,
     fontWeight: t.displayWeight,
@@ -112,8 +161,7 @@ function displayType(
     letterSpacing: t.displayTracking,
     fontStyle: t.displayItalic ? "italic" : "normal",
     lineHeight: t.displayLeading,
-    overflowWrap: "break-word",
-    fontSize: `${fitSize(text, maxCqw, widthCqw, heightCqw, glyphEm, t.displayLeading, 1.6, maxLines).toFixed(2)}cqw`,
+    fontSize: `${fitSize(text, spec, maxCqw, widthCqw, heightCqw, t.displayLeading, 1.6, maxLines).toFixed(2)}cqw`,
   };
 }
 
@@ -126,14 +174,43 @@ function copyType(
   leading: number,
   family?: string,
   italic = false,
+  weight = 400,
 ): CSSProperties {
+  const spec: FontSpec = {
+    family: family ?? "system-ui, sans-serif",
+    weight,
+    italic,
+    trackingEm: 0,
+    uppercase: false,
+    fallbackEm: 0.52,
+  };
   return {
     fontFamily: family,
     fontStyle: italic ? "italic" : undefined,
     lineHeight: leading,
     overflowWrap: "break-word",
-    fontSize: `${fitSize(text, baseCqw, widthCqw, heightCqw, 0.5, leading, 0.95).toFixed(2)}cqw`,
+    fontSize: `${fitSize(text, spec, baseCqw, widthCqw, heightCqw, leading, 0.95).toFixed(2)}cqw`,
   };
+}
+
+/** Re-render slides when web fonts finish loading, so sizes use real widths. */
+function useFontsVersion() {
+  return useSyncExternalStore(
+    subscribeFonts,
+    () => fontsVersion,
+    () => 0,
+  );
+}
+
+let fontsVersion = 0;
+function subscribeFonts(onChange: () => void) {
+  if (typeof document === "undefined" || !document.fonts) return () => {};
+  const handle = () => {
+    fontsVersion += 1;
+    onChange();
+  };
+  document.fonts.addEventListener("loadingdone", handle);
+  return () => document.fonts.removeEventListener("loadingdone", handle);
 }
 
 function SlideImage({
@@ -204,6 +281,7 @@ export function DeckSlide({
   onSelect,
   className,
 }: DeckSlideProps) {
+  useFontsVersion();
   const t = getTypographyCollection(fontStyle);
   const accent = colors.accent || colors.primary || "#d2dc64";
   const text = colors.text || "#ebe7de";
@@ -569,7 +647,7 @@ export function DeckSlide({
                 </div>
               ))}
             </div>
-            <p className="mt-[2cqw] max-w-[72cqw]" style={{ ...copyType(block.content, 1.5, 72, 5, 1.55), color: muted }}>
+            <p className="mt-[2cqw] max-w-[72cqw]" style={{ ...copyType(block.content, 1.5, 72, 5, 1.55, t.body), color: muted }}>
               {block.content}
             </p>
           </div>
@@ -593,7 +671,7 @@ export function DeckSlide({
                   {label}
                 </Label>
                 <h2 style={displayType(t, name, 9, 40, 16)}>{name}</h2>
-                <p className="mt-[2.4cqw]" style={{ ...copyType(block.content, 1.5, 40, 22, 1.6), color: muted }}>
+                <p className="mt-[2.4cqw]" style={{ ...copyType(block.content, 1.5, 40, 22, 1.6, t.body), color: muted }}>
                   {block.content}
                 </p>
               </div>
@@ -615,7 +693,7 @@ export function DeckSlide({
               </Label>
               <h2 style={displayType(t, name, 8, 44, 14)}>{name}</h2>
               <div className="my-[2.4cqw] h-[0.25cqw] w-[6cqw]" style={{ backgroundColor: accent }} />
-              <p style={{ ...copyType(block.content, 1.5, 44, 20, 1.6), color: muted }}>{block.content}</p>
+              <p style={{ ...copyType(block.content, 1.5, 44, 20, 1.6, t.body), color: muted }}>{block.content}</p>
             </div>
           </div>
         );
@@ -815,7 +893,7 @@ export function DeckSlide({
                   {label}
                 </Label>
                 <h2 style={displayType(t, heading, 6.5, 40, 16)}>{heading}</h2>
-                <p className="mt-[2.2cqw]" style={{ ...copyType(block.content, 1.5, 40, 20, 1.6), color: muted }}>
+                <p className="mt-[2.2cqw]" style={{ ...copyType(block.content, 1.5, 40, 20, 1.6, t.body), color: muted }}>
                   {block.content}
                 </p>
               </div>
@@ -831,7 +909,7 @@ export function DeckSlide({
               {label}
             </Label>
             <h2 style={displayType(t, heading, 7, 80, 16)}>{heading}</h2>
-            <p className="mt-[2.4cqw] max-w-[64cqw]" style={{ ...copyType(block.content, 1.5, 64, 18, 1.6), color: muted }}>
+            <p className="mt-[2.4cqw] max-w-[64cqw]" style={{ ...copyType(block.content, 1.5, 64, 18, 1.6, t.body), color: muted }}>
               {block.content}
             </p>
           </div>
