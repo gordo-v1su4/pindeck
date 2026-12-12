@@ -25,14 +25,20 @@ export type StyleVariant = 'cinematic' | 'bold' | 'minimal' | 'noir' | 'neon';
 
 export type FontStyle =
   | 'agency'
-  | 'technical'
+  | 'poster'
+  | 'condensed'
   | 'editorial'
+  | 'luxe'
+  | 'didone'
+  | 'swiss'
+  | 'neo-grotesk'
   | 'brutalist'
-  | 'playful'
-  | 'modern-clean'
   | 'newspaper'
+  | 'technical'
   | 'ibm-plex'
-  | 'minimal';
+  | 'modern-clean'
+  | 'minimal'
+  | 'playful';
 
 export type LayoutVariant = 'editorial' | 'collage';
 

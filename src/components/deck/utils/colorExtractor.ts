@@ -8,15 +8,6 @@ function rgbToHex(r: number, g: number, b: number): string {
   }).join('');
 }
 
-function adjustBrightness(hex: string, percent: number): string {
-  const num = parseInt(hex.replace('#', ''), 16);
-  const amt = Math.round(2.55 * percent);
-  const R = Math.min(255, Math.max(0, (num >> 16) + amt));
-  const G = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amt));
-  const B = Math.min(255, Math.max(0, (num & 0x0000FF) + amt));
-  return rgbToHex(R, G, B);
-}
-
 function getLuminance(hex: string): number {
   const rgb = parseInt(hex.replace('#', ''), 16);
   const r = (rgb >> 16) & 0xff;

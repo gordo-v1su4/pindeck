@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -16,6 +16,16 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
+import { DeckSlide } from "@/components/deck/DeckSlide";
+import { ensureDeckFonts } from "@/components/deck/deckTypography";
+import {
+  blocksFromSchema,
+  paletteFromSchema,
+  parseFontStyle,
+  parseLayoutVariant,
+} from "@/components/deck/deckPersistence";
+import { defaultColors } from "@/components/deck/utils/colorExtractor";
+import type { BlockData } from "@/components/deck/types";
 
 const DeckComposer = lazy(() =>
   import("./deck/DeckComposer").then((mod) => ({ default: mod.DeckComposer })),
@@ -85,12 +95,43 @@ function formatDeckAge(createdAt: number): string {
   return `${w}w`;
 }
 
-function slideGridStyle(count: number) {
-  const visible = Math.max(1, Math.min(count, 6));
-  const columns = visible <= 1 ? 1 : visible <= 4 ? 2 : 3;
-  return {
-    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+type DeckCoverSource = {
+  title?: string;
+  subtitle?: string;
+  palette?: string[];
+  fontFamily?: string;
+  blocks?: Parameters<typeof blocksFromSchema>[0];
+  stripImageUrls?: string[];
+};
+
+/** The deck's own title slide, in its saved fonts and palette. */
+function DeckCover({ deck }: { deck: DeckCoverSource }) {
+  const fallbackHero: BlockData = {
+    id: "hero",
+    type: "hero",
+    title: deck.title || "Untitled deck",
+    content: "",
+    layout: "A",
+    visible: true,
   };
+  const blocks = blocksFromSchema(deck.blocks, [fallbackHero]);
+  const hero =
+    blocks.find((block) => block.type === "hero" && block.visible) ??
+    fallbackHero;
+  return (
+    <DeckSlide
+      block={{ ...hero, title: hero.title || deck.title || "Untitled deck" }}
+      index={0}
+      total={blocks.filter((block) => block.visible).length}
+      title={deck.title || "Untitled deck"}
+      colors={paletteFromSchema(deck.palette, defaultColors)}
+      fontStyle={parseFontStyle(deck.fontFamily)}
+      layoutVariant={parseLayoutVariant(deck.subtitle)}
+      overlayStrength={58}
+      referenceImages={deck.stripImageUrls ?? []}
+      className="rounded-[2px]"
+    />
+  );
 }
 
 export function DeckView({
@@ -102,6 +143,9 @@ export function DeckView({
   onSelectDeck: (deckId: Id<"decks"> | null) => void;
   onStartFromGallery?: () => void;
 }) {
+  useEffect(() => {
+    ensureDeckFonts();
+  }, []);
   const decks = useQuery(api.decks.list);
   const deleteDeck = useMutation(api.decks.deleteDeck);
   const loggedInUser = useQuery(api.auth.loggedInUser);
@@ -231,12 +275,12 @@ export function DeckView({
                   </div>
 
                   <div className="relative w-full overflow-hidden bg-zinc-950/80 p-2">
-                    {strip.length > 0 ? (
-                      <div
-                        className="grid gap-1"
-                        style={slideGridStyle(previewCount)}
-                      >
-                        {strip.slice(0, 6).map((src, i) => (
+                    <div className="pointer-events-none overflow-hidden rounded-[2px] border border-white/[0.07] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.012]">
+                      <DeckCover deck={item} />
+                    </div>
+                    {strip.length > 1 ? (
+                      <div className="mt-1 grid grid-cols-5 gap-1">
+                        {strip.slice(1, 6).map((src, i) => (
                           <div
                             key={`${item._id}-s-${i}`}
                             className="relative aspect-video overflow-hidden rounded-[2px] border border-white/[0.07] bg-black"
@@ -245,30 +289,13 @@ export function DeckView({
                               src={src}
                               alt=""
                               className="absolute inset-0 h-full w-full object-cover"
-                              loading={i === 0 ? "eager" : "lazy"}
+                              loading="lazy"
                               decoding="async"
                             />
-                            <div
-                              className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-black/82 to-transparent"
-                              aria-hidden
-                            />
-                            <span className="absolute bottom-1 left-1 font-mono text-[7px] uppercase tracking-[0.12em] text-white/64">
-                              {String(i + 1).padStart(2, "0")}
-                            </span>
                           </div>
                         ))}
                       </div>
-                    ) : (
-                      <div className="flex aspect-[16/10] flex-col items-center justify-center bg-gradient-to-b from-zinc-800/30 to-zinc-950 px-2 text-center">
-                        <p className="text-[8px] uppercase tracking-[0.2em] text-zinc-600">
-                          No stills
-                        </p>
-                      </div>
-                    )}
-                    <span className="pointer-events-none absolute right-2 top-2 z-[1] h-2.5 w-2.5 border-r border-t border-white/25" />
-                    <span className="pointer-events-none absolute bottom-2 left-2 z-[1] h-2.5 w-2.5 border-b border-l border-white/25" />
-                    <span className="pointer-events-none absolute bottom-2 right-2 z-[1] h-2.5 w-2.5 border-b border-r border-white/25" />
-                    <span className="pointer-events-none absolute left-2 top-2 z-[1] h-2.5 w-2.5 border-l border-t border-white/25" />
+                    ) : null}
                   </div>
 
                   <div className="space-y-1 border-t border-white/[0.06] px-2.5 py-2">

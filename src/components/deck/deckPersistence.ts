@@ -1,6 +1,7 @@
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { BlockData, BlockType, ColorPalette, FontStyle, LayoutVariant, StyleVariant } from "./types";
 import { defaultColors } from "./utils/colorExtractor";
+import { FONT_STYLE_IDS } from "./deckTypography";
 
 function withAliases(palette: Partial<ColorPalette> | undefined): ColorPalette {
   const merged = {
@@ -152,18 +153,7 @@ export function parseLayoutVariant(value: string | undefined): LayoutVariant {
 }
 
 export function parseFontStyle(value: string | undefined): FontStyle {
-  const allowed: FontStyle[] = [
-    "agency",
-    "technical",
-    "editorial",
-    "brutalist",
-    "playful",
-    "modern-clean",
-    "newspaper",
-    "ibm-plex",
-    "minimal",
-  ];
-  if (value && allowed.includes(value as FontStyle)) {
+  if (value && (FONT_STYLE_IDS as string[]).includes(value)) {
     return value as FontStyle;
   }
   return "agency";
