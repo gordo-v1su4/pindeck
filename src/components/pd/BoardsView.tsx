@@ -228,7 +228,7 @@ export function BoardsView({ onOpenDeck, onOpenImage }: BoardsViewProps) {
     <div className="pd-scroll pd-fade-in" style={{ flex: 1, overflow: "auto", padding: 16 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 14 }}>
         <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em" }}>Boards</div>
-        <div className="pd-mono" style={{ fontSize: 11, color: "var(--pd-ink-faint)" }}>{boards.length} collections</div>
+        <div className="pd-mono" style={{ fontSize: 11, color: "var(--pd-ink-faint)" }}>{boards.length} {boards.length === 1 ? "board" : "boards"}</div>
       </div>
 
       {boards.length === 0 && (
@@ -236,7 +236,7 @@ export function BoardsView({ onOpenDeck, onOpenImage }: BoardsViewProps) {
           display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
           padding: "60px 20px", color: "var(--pd-ink-faint)", textAlign: "center", gap: 12,
         }}>
-          <div style={{ fontSize: 32 }}>📋</div>
+          <PinIcon name="board" size={28} />
           <div style={{ fontSize: 14, fontWeight: 500, color: "var(--pd-ink-mute)" }}>No boards yet</div>
           <div style={{ fontSize: 12, maxWidth: 300, lineHeight: 1.5 }}>
             Create a board from the gallery to organize your references into collections.
@@ -244,7 +244,7 @@ export function BoardsView({ onOpenDeck, onOpenImage }: BoardsViewProps) {
         </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 12 }}>
         {boards.map((b) => {
           const previews = boardPreviewUrls?.[b._id] || [];
           return (
@@ -252,8 +252,9 @@ export function BoardsView({ onOpenDeck, onOpenImage }: BoardsViewProps) {
               key={b._id}
               role="button"
               tabIndex={0}
-              title={`Double-click to open ${b.name}`}
-              onDoubleClick={() => {
+              className="pd-board-card"
+              title={`Open ${b.name}`}
+              onClick={() => {
                 setSelectedBoardId(b._id);
                 setDetailTab("images");
               }}
@@ -272,6 +273,7 @@ export function BoardsView({ onOpenDeck, onOpenImage }: BoardsViewProps) {
               <button
                 type="button"
                 aria-label={`Delete ${b.name}`}
+                className="pd-board-delete"
                 onClick={(event) => {
                   event.stopPropagation();
                   setConfirmDeleteId(b._id);
@@ -295,13 +297,13 @@ export function BoardsView({ onOpenDeck, onOpenImage }: BoardsViewProps) {
               >
                 <PinIcon name="close" size={12} />
               </button>
-              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gridTemplateRows: "1fr 1fr", gap: 1, aspectRatio: "16/10", background: "#000" }}>
+              <div className="pd-board-mosaic" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gridTemplateRows: "1fr 1fr", gap: 1, aspectRatio: "16/10", background: "#000" }}>
                 <div style={{ gridRow: "span 2", overflow: "hidden" }}>
-                  {previews[0] && <img src={previews[0]} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                  {previews[0] && <img src={previews[0]} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
                 </div>
                 {previews.slice(1, 3).map((url, i) => (
                   <div key={i} style={{ overflow: "hidden" }}>
-                    {url && <img src={url} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                    {url && <img src={url} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
                   </div>
                 ))}
               </div>
@@ -314,7 +316,7 @@ export function BoardsView({ onOpenDeck, onOpenImage }: BoardsViewProps) {
                   <PinChip mono variant="outline">{b.isPublic ? "public" : "private"}</PinChip>
                 </div>
                 <div style={{ display: "flex", gap: 10, marginTop: 6, fontSize: 10.5, color: "var(--pd-ink-faint)" }} className="pd-mono">
-                  <span>{b.imageIds?.length || 0} pins</span>
+                  <span>{b.imageIds?.length || 0} {(b.imageIds?.length || 0) === 1 ? "pin" : "pins"}</span>
                 </div>
                 <button
                   onClick={(event) => {

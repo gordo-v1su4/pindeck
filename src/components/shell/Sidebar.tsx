@@ -623,7 +623,7 @@ export function Sidebar({
             </div>
           </div>
         )}
-        {activeView !== "docs" && (
+        {(activeView === "gallery" || activeView === "table") && (
           <>
         {activeView === "gallery" && (
           <div
