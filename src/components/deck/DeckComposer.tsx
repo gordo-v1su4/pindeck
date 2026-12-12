@@ -9,11 +9,13 @@ import {
   LockClosedIcon,
   LockOpen1Icon,
 } from "@radix-ui/react-icons";
-import { Button, Select } from "@radix-ui/themes";
 import { toast } from "sonner";
 import "./DeckComposer.css";
 import { DeckCanvasPage } from "./DeckCanvasPage";
-import { DeckSection } from "./DeckSection";
+import { DeckSlide } from "./DeckSlide";
+import { ensureDeckFonts, TYPOGRAPHY_COLLECTIONS } from "./deckTypography";
+import { DECK_LOOKS, lookMatches } from "./deckLooks";
+import type { DeckLook } from "./deckLooks";
 import { DeckPresenter } from "./DeckPresenter";
 import type { PresenterSlide } from "./DeckPresenter";
 import {
@@ -29,7 +31,6 @@ import type {
   StyleVariant,
 } from "./types";
 import { cn } from "./utils/cn";
-import { FIELD_CLASS } from "@/components/ui/actionStyles";
 import {
   defaultColors,
   extractColors,
@@ -95,78 +96,6 @@ export type DeckDetail = {
 
 type ScrollFx = "parallax" | "snap" | "kinetic" | "dolly" | "sequence";
 
-const FONT_OPTIONS: Array<{
-  id: FontStyle;
-  name: string;
-  detail: string;
-  preview: string;
-  previewFamily: string;
-}> = [
-  {
-    id: "agency",
-    name: "Agency",
-    detail: "Schibsted Grotesk + Karla",
-    preview: "AG",
-    previewFamily: '"Schibsted Grotesk", sans-serif',
-  },
-  {
-    id: "technical",
-    name: "Technical",
-    detail: "IBM Plex Sans + Mono",
-    preview: "PX",
-    previewFamily: '"IBM Plex Sans", sans-serif',
-  },
-  {
-    id: "editorial",
-    name: "Editorial",
-    detail: "Playfair + Source Serif",
-    preview: "Ed",
-    previewFamily: '"Playfair Display", serif',
-  },
-  {
-    id: "brutalist",
-    name: "Brutalist",
-    detail: "Archivo Black + Archivo",
-    preview: "BR",
-    previewFamily: '"Archivo Black", sans-serif',
-  },
-  {
-    id: "playful",
-    name: "Playful",
-    detail: "Quicksand + Cabin",
-    preview: "Qk",
-    previewFamily: '"Quicksand", sans-serif',
-  },
-  {
-    id: "modern-clean",
-    name: "Modern",
-    detail: "Inter slim system",
-    preview: "MC",
-    previewFamily: '"Inter", sans-serif',
-  },
-  {
-    id: "newspaper",
-    name: "Newspaper",
-    detail: "Playfair + DM Sans",
-    preview: "NP",
-    previewFamily: '"Playfair Display", serif',
-  },
-  {
-    id: "ibm-plex",
-    name: "IBM Plex",
-    detail: "Plex Sans + Plex Mono",
-    preview: "IP",
-    previewFamily: '"IBM Plex Sans", sans-serif',
-  },
-  {
-    id: "minimal",
-    name: "Minimal",
-    detail: "Geist clean stack",
-    preview: "Mi",
-    previewFamily: '"Geist", sans-serif',
-  },
-];
-
 const LAYOUT_OPTIONS: Array<{
   id: LayoutVariant;
   name: string;
@@ -228,17 +157,16 @@ const STYLE_OPTIONS: Array<{
 const SCROLL_FX_OPTIONS: Array<{
   id: ScrollFx;
   label: string;
+  detail: string;
 }> = [
-  { id: "parallax", label: "PARALLAX" },
-  { id: "snap", label: "SNAP" },
-  { id: "kinetic", label: "KINETIC" },
-  { id: "dolly", label: "DOLLY" },
-  { id: "sequence", label: "FRAME" },
+  { id: "parallax", label: "Parallax", detail: "Frames drift against the move for depth." },
+  { id: "snap", label: "Snap", detail: "Fast, tight cuts between frames." },
+  { id: "kinetic", label: "Kinetic", detail: "Type punches in with a skewed rise." },
+  { id: "dolly", label: "Dolly", detail: "Slow push in on each new frame." },
+  { id: "sequence", label: "Reveal", detail: "Images wipe in one after another." },
 ];
 
 const STORAGE_VERSION = 4;
-const GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Karla:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Source+Serif+4:wght@300;400;600;700&family=Archivo:wght@400;600;700&family=Archivo+Black&family=Quicksand:wght@400;500;600;700&family=Cabin:wght@400;500;600;700&family=Inter:wght@300;400;500;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap";
 
 const templateBlocks: BlockData[] = [
   {
@@ -513,14 +441,6 @@ function buildDeckBlocks(
   });
 }
 
-function hashString(value: string): number {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-  return hash;
-}
-
 export function DeckComposer({
   deck,
   onBackToLibrary,
@@ -560,6 +480,8 @@ export function DeckComposer({
   );
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [colors, setColors] = useState<ColorPalette>(stylePresets.cinematic);
+  /** Palette sampled from the active still, kept even when a preset is in use. */
+  const [heroPalette, setHeroPalette] = useState<ColorPalette | null>(null);
   /** Where the palette comes from; the hero still is re-sampled only for "image". */
   const [paletteSource, setPaletteSourceState] = useState<PaletteSource>("image");
   const paletteSourceRef = useRef<PaletteSource>("image");
@@ -630,12 +552,7 @@ export function DeckComposer({
   }, [sourceSlides, referenceImages, activeImageIndex]);
 
   useEffect(() => {
-    if (document.getElementById("deck-builder-fonts")) return;
-    const link = document.createElement("link");
-    link.id = "deck-builder-fonts";
-    link.rel = "stylesheet";
-    link.href = GOOGLE_FONTS_URL;
-    document.head.appendChild(link);
+    ensureDeckFonts();
   }, []);
 
   const urlToSlide = useMemo(() => {
@@ -770,17 +687,20 @@ export function DeckComposer({
    * so stale DB swatches don’t override a correct client read.
    */
   useEffect(() => {
-    if (paletteSource !== "image") return;
+    // Always sample the hero still (Look thumbnails use it); only apply it to
+    // the deck when the palette source is "image".
     let cancelled = false;
-    const stillSampling = () =>
-      !cancelled && paletteSourceRef.current === "image";
+    const publish = (palette: ColorPalette) => {
+      if (cancelled) return;
+      setHeroPalette(palette);
+      if (paletteSourceRef.current === "image") setColors(palette);
+    };
 
     void (async () => {
       const url = heroSampleUrl;
       if (url?.startsWith("http") || url?.startsWith("data:")) {
         try {
-          const extracted = await extractColors(url);
-          if (stillSampling()) setColors(withAliases(extracted));
+          publish(withAliases(await extractColors(url)));
           return;
         } catch {
           /* try Convex palette */
@@ -789,10 +709,7 @@ export function DeckComposer({
 
       if (activeHeroDominantHexes && activeHeroDominantHexes.length >= 3) {
         try {
-          const merged = withAliases(
-            paletteFromDominantHexes(activeHeroDominantHexes),
-          );
-          if (stillSampling()) setColors(merged);
+          publish(withAliases(paletteFromDominantHexes(activeHeroDominantHexes)));
         } catch {
           /* keep preset */
         }
@@ -1143,96 +1060,67 @@ export function DeckComposer({
     [visibleBlocks, selectedBlockId],
   );
 
-  const overlayAssignments = useMemo(
-    () =>
-      visibleBlocks.map((block, index) => {
-        if (!referenceImages.length) return false;
-        if (block.type === "hero" || block.type === "closing") return true;
-        const score =
-          hashString(`${deck._id}:${block.id}:${index}:${overlaySeed}`) % 100;
-        return score < 64;
-      }),
-    [visibleBlocks, referenceImages.length, deck._id, overlaySeed],
-  );
-
-  const overlayDirections = useMemo(
-    () =>
-      visibleBlocks.map((block, index) => {
-        const blockBias =
-          block.type === "hero" || block.type === "closing"
-            ? "bottom"
-            : block.type === "story" || block.type === "world"
-              ? "left"
-              : block.type === "character"
-                ? "right"
-                : "bottom";
-
-        const options = ["bottom", "top", "left", "right"] as const;
-        const score =
-          hashString(
-            `${deck._id}:${block.id}:gradient:${index}:${overlaySeed}`,
-          ) % options.length;
-        const randomDirection = options[score];
-        return overlayVariation <= 10 ? blockBias : randomDirection;
-      }),
-    [visibleBlocks, deck._id, overlaySeed, overlayVariation],
-  );
-
-  const overlayStrengths = useMemo(
-    () =>
-      visibleBlocks.map((block, index) => {
-        const variance =
-          hashString(
-            `${deck._id}:${block.id}:strength:${index}:${overlaySeed}`,
-          ) % 100;
-        const jitter = (variance / 100 - 0.5) * overlayVariation;
-        return Math.max(8, Math.min(100, overlayStrength + jitter));
-      }),
-    [visibleBlocks, deck._id, overlaySeed, overlayStrength, overlayVariation],
-  );
-
-  const presentationSlides = useMemo<PresenterSlide[]>(
-    () =>
-      visibleBlocks
-        .map((block, index) => ({ block, index }))
-        // Dividers are thin rules in the canvas, not frames worth stopping on.
-        .filter(({ block }) => block.type !== "divider")
-        .map(({ block, index }) => ({
-          key: `${block.id}-presentation`,
-          label: block.title,
-          node: (
-            <DeckSection
-              block={block}
-              index={index}
-              theme="cinematic"
-              colors={colors}
-              imageUrl={
-                referenceImages[index % Math.max(referenceImages.length, 1)] ??
-                null
-              }
-              referenceImages={referenceImages}
-              imageIndex={index}
-              fontStyle={fontStyle}
-              layoutVariant={block.layout === "B" ? "collage" : layoutVariant}
-              overlayOpacity={
-                overlayAssignments[index] ? overlayStrengths[index] : 0
-              }
-              overlayEnabled={overlayAssignments[index]}
-              overlayDirection={overlayDirections[index]}
-              isEditing={false}
-            />
-          ),
-        })),
-    [
+  const slideTheme = useMemo(
+    () => ({
+      title,
       colors,
       fontStyle,
       layoutVariant,
-      overlayAssignments,
-      overlayDirections,
-      overlayStrengths,
+      overlayStrength,
       referenceImages,
-      visibleBlocks,
-    ],
+    }),
+    [title, colors, fontStyle, layoutVariant, overlayStrength, referenceImages],
+  );
+
+  // Present Live renders the very same slides as the editor and the PDF.
+  const presentationSlides = useMemo<PresenterSlide[]>(
+    () =>
+      visibleBlocks.map((block, index) => ({
+        key: `${block.id}-presentation`,
+        label: block.title || block.type,
+        node: (
+          <DeckSlide
+            {...slideTheme}
+            block={block}
+            index={index}
+            total={visibleBlocks.length}
+          />
+        ),
+      })),
+    [slideTheme, visibleBlocks],
+  );
+
+  const heroBlock = useMemo(
+    () => blocks.find((block) => block.type === "hero") ?? blocks[0] ?? null,
+    [blocks],
+  );
+
+  const applyLook = useCallback(
+    (look: DeckLook) => {
+      setFontStyle(look.fontStyle);
+      setLayoutVariant(look.layout);
+      setScrollFx(look.fx);
+      setOverlayStrength(look.overlay);
+      if (look.palette === "image") {
+        setPaletteSource("image");
+        if (heroPalette) setColors(heroPalette);
+      } else {
+        applyStylePreset(look.palette);
+      }
+      toast.success(`${look.name} applied`, { duration: 1600 });
+    },
+    [applyStylePreset, heroPalette, setPaletteSource],
+  );
+
+  const updateSelectedBlock = useCallback(
+    (patch: Partial<Pick<BlockData, "title" | "content" | "layout">>) => {
+      setBlocks((previous) =>
+        previous.map((block) =>
+          block.id === selectedBlockId ? { ...block, ...patch } : block,
+        ),
+      );
+    },
+    [selectedBlockId],
   );
 
   const chromeFont = "var(--pd-font-sans)" as const;
@@ -1286,6 +1174,61 @@ export function DeckComposer({
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6">
             <div className="space-y-8">
               <section className="space-y-3">
+                <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                    Look
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/30">
+                    One click, all editable
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {DECK_LOOKS.map((look) => {
+                    const active = lookMatches(look, {
+                      fontStyle,
+                      paletteSource,
+                      layoutVariant,
+                      scrollFx,
+                    });
+                    const lookColors =
+                      look.palette === "image"
+                        ? (heroPalette ?? colors)
+                        : stylePresets[look.palette];
+                    return (
+                      <button
+                        key={look.id}
+                        type="button"
+                        onClick={() => applyLook(look)}
+                        aria-pressed={active}
+                        title={look.tagline}
+                        className={cn("deck-look", active && "deck-look--active")}
+                      >
+                        <span className="deck-look__thumb" aria-hidden>
+                          {heroBlock ? (
+                            <DeckSlide
+                              block={{ ...heroBlock, layout: "A" }}
+                              index={0}
+                              total={visibleBlocks.length}
+                              title={title}
+                              colors={lookColors}
+                              fontStyle={look.fontStyle}
+                              layoutVariant={look.layout}
+                              overlayStrength={look.overlay}
+                              referenceImages={
+                                heroSampleUrl ? [heroSampleUrl] : referenceImages
+                              }
+                            />
+                          ) : null}
+                        </span>
+                        <span className="deck-look__name">{look.name}</span>
+                        <span className="deck-look__tagline">{look.tagline}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="space-y-3">
                 <div className="flex items-center gap-3 border-b border-white/8 pb-2">
                   <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
                     Deck Name
@@ -1297,6 +1240,64 @@ export function DeckComposer({
                   className="h-11 w-full rounded-[4px] border border-white/10 bg-[#121218] px-4 text-[0.98rem] font-medium text-white outline-none"
                 />
               </section>
+
+              {selectedBlock ? (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                      Selected slide
+                    </span>
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--pd-accent-ink)]/80">
+                      {selectedBlock.type}
+                    </span>
+                  </div>
+                  <label className="block space-y-1.5">
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
+                      Title
+                    </span>
+                    <input
+                      value={selectedBlock.title}
+                      onChange={(event) =>
+                        updateSelectedBlock({ title: event.target.value })
+                      }
+                      className="h-10 w-full rounded-[4px] border border-white/10 bg-[#121218] px-3 text-[0.9rem] text-white outline-none focus:border-[var(--pd-accent)]"
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
+                      Copy
+                    </span>
+                    <textarea
+                      value={selectedBlock.content}
+                      onChange={(event) =>
+                        updateSelectedBlock({ content: event.target.value })
+                      }
+                      rows={4}
+                      className="w-full resize-y rounded-[4px] border border-white/10 bg-[#121218] px-3 py-2 text-[0.82rem] leading-relaxed text-white outline-none focus:border-[var(--pd-accent)]"
+                    />
+                  </label>
+                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Slide layout">
+                    {(["A", "B"] as const).map((variant) => (
+                      <button
+                        key={variant}
+                        type="button"
+                        role="radio"
+                        aria-checked={selectedBlock.layout === variant}
+                        onClick={() => updateSelectedBlock({ layout: variant })}
+                        className={cn(
+                          "deck-chip",
+                          selectedBlock.layout === variant && "deck-chip--active",
+                        )}
+                      >
+                        Layout {variant}
+                      </button>
+                    ))}
+                    <span className="ml-auto text-[9px] text-white/30">
+                      Click any slide to edit it
+                    </span>
+                  </div>
+                </section>
+              ) : null}
 
               <section className="space-y-3">
                 <div className="flex items-center gap-3 border-b border-white/8 pb-2">
@@ -1504,29 +1505,6 @@ export function DeckComposer({
                         <span>Dark wash</span>
                       </div>
                     </div>
-                    <div className="border-t border-white/8 pt-3">
-                      <div className="mb-2 flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.18em] text-white/42">
-                        <span>Variation</span>
-                        <span>{overlayVariation}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={overlayVariation}
-                        onChange={(event) =>
-                          setOverlayVariation(Number(event.target.value))
-                        }
-                        className="deck-rect-range w-full"
-                        style={{
-                          background: `linear-gradient(90deg, var(--pd-accent) 0%, var(--pd-accent) ${overlayVariation}%, rgba(255,255,255,0.09) ${overlayVariation}%, rgba(255,255,255,0.09) 100%)`,
-                        }}
-                      />
-                      <div className="mt-2 flex justify-between text-[9px] uppercase tracking-[0.18em] text-white/25">
-                        <span>Consistent</span>
-                        <span>Mixed gradients</span>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </section>
@@ -1535,125 +1513,70 @@ export function DeckComposer({
                 <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
                   Typography
                 </div>
-                <div className="deck-composer-select w-full min-w-0">
-                <Select.Root
-                  value={fontStyle}
-                  onValueChange={(v) => setFontStyle(v as FontStyle)}
-                >
-                  <Select.Trigger
-                    className={cn(
-                      "w-full max-w-full !min-h-14 rounded-[4px] border border-white/10 !bg-[#121218] px-3 !py-3.5 data-[state=open]:border-white/20",
-                      FIELD_CLASS,
-                    )}
-                    aria-label="Typography preset"
-                  >
-                    {(() => {
-                      const option = FONT_OPTIONS.find((o) => o.id === fontStyle);
-                      if (!option) {
-                        return (
-                          <span className="text-[10px] text-white/45">
-                            Choose typography
-                          </span>
-                        );
-                      }
-                      return (
-                        <div className="flex min-w-0 max-w-full items-center gap-2.5">
-                          <div
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-white/90"
-                            style={{ fontFamily: option.previewFamily }}
-                          >
-                            {option.preview}
-                          </div>
-                          <div className="min-w-0 flex-1 text-left leading-tight">
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-200/86">
-                              {option.name}
-                            </div>
-                            <div className="mt-0.5 truncate text-[9px] text-white/38">
-                              {option.detail}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </Select.Trigger>
-                  <Select.Content
-                    className="deck-composer-select-content z-[200] max-h-[min(70vh,360px)]"
-                    position="popper"
-                    sideOffset={4}
-                    align="start"
-                  >
-                    {FONT_OPTIONS.map((option) => (
-                      <Select.Item
-                        key={option.id}
-                        value={option.id}
-                        textValue={`${option.name} ${option.detail}`}
-                        className="!min-h-0 !py-2.5 !pl-2 !pr-3"
+                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Font collection">
+                  {TYPOGRAPHY_COLLECTIONS.map((collection) => {
+                    const active = collection.id === fontStyle;
+                    return (
+                      <button
+                        key={collection.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setFontStyle(collection.id)}
+                        title={`${collection.detail} · ${collection.mood}`}
+                        className={cn(
+                          "deck-font-tile",
+                          active && "deck-font-tile--active",
+                        )}
                       >
-                        <div className="flex min-w-0 max-w-[280px] items-center gap-2.5">
-                          <div
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-white/90"
-                            style={{ fontFamily: option.previewFamily }}
-                          >
-                            {option.preview}
-                          </div>
-                          <div className="min-w-0 flex-1 text-left">
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-200/92">
-                              {option.name}
-                            </div>
-                            <div className="mt-0.5 truncate text-[9px] leading-tight text-white/45">
-                              {option.detail}
-                            </div>
-                          </div>
-                        </div>
-                      </Select.Item>
-                    ))}
-                  </Select.Content>
-                </Select.Root>
+                        <span
+                          className="deck-font-tile__sample"
+                          style={{
+                            fontFamily: collection.display,
+                            fontWeight: collection.displayWeight,
+                            fontStyle: collection.displayItalic ? "italic" : "normal",
+                            letterSpacing: collection.displayTracking,
+                          }}
+                        >
+                          {collection.displayCase === "uppercase" ? "AG" : "Ag"}
+                        </span>
+                        <span className="deck-font-tile__name">{collection.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+                <p className="text-[9px] leading-relaxed text-white/35">
+                  {TYPOGRAPHY_COLLECTIONS.find((c) => c.id === fontStyle)?.detail}
+                  {" · "}
+                  {TYPOGRAPHY_COLLECTIONS.find((c) => c.id === fontStyle)?.mood}
+                </p>
               </section>
 
               <section className="space-y-3">
                 <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
-                  GSAP SCROLL FX
+                  Present transition
                 </div>
-                <div className="deck-composer-select w-full min-w-0">
-                <Select.Root
-                  value={scrollFx}
-                  onValueChange={(v) => setScrollFx(v as ScrollFx)}
-                >
-                  <Select.Trigger
-                    className={cn(
-                      "w-full max-w-full min-h-11 rounded-[4px] border border-white/10 !bg-[#121218] px-3 py-2 data-[state=open]:border-white/20",
-                      FIELD_CLASS,
-                    )}
-                    aria-label="GSAP scroll effect"
-                  >
-                    <span className="block min-w-0 flex-1 text-left text-[11px] font-semibold uppercase tracking-[0.16em] text-white/82">
-                      {SCROLL_FX_OPTIONS.find((o) => o.id === scrollFx)?.label ??
-                        scrollFx.toUpperCase()}
-                    </span>
-                  </Select.Trigger>
-                  <Select.Content
-                    className="deck-composer-select-content z-[200] max-h-[min(70vh,320px)]"
-                    position="popper"
-                    sideOffset={4}
-                    align="start"
-                  >
-                    {SCROLL_FX_OPTIONS.map((option) => (
-                      <Select.Item
-                        key={option.id}
-                        value={option.id}
-                        textValue={option.label}
-                        className="!pl-3 !pr-3"
-                      >
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">
-                          {option.label}
-                        </span>
-                      </Select.Item>
-                    ))}
-                  </Select.Content>
-                </Select.Root>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Present Live transition">
+                  {SCROLL_FX_OPTIONS.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={scrollFx === option.id}
+                      onClick={() => setScrollFx(option.id)}
+                      title={option.detail}
+                      className={cn(
+                        "deck-chip",
+                        scrollFx === option.id && "deck-chip--active",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
                 </div>
+                <p className="text-[9px] leading-relaxed text-white/35">
+                  {SCROLL_FX_OPTIONS.find((o) => o.id === scrollFx)?.detail}
+                </p>
               </section>
 
               <section className="space-y-3">
@@ -1902,7 +1825,7 @@ export function DeckComposer({
           <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#050507]">
             <div className="px-6 py-6">
               {selectedBlock && !isPreviewMode ? (
-                <div className="deck-selected-bar mx-auto mb-3 flex w-full max-w-[620px] flex-wrap items-center justify-between gap-3 border border-white/8 bg-[#0b0b0d] px-4 py-3 text-[11px] uppercase tracking-[0.18em] text-white/45">
+                <div className="deck-selected-bar mx-auto mb-3 flex w-full max-w-[880px] flex-wrap items-center justify-between gap-3 border border-white/8 bg-[#0b0b0d] px-4 py-3 text-[11px] uppercase tracking-[0.18em] text-white/45">
                   <span>
                     Selected ·{" "}
                     <span className="text-white/78">
@@ -1915,7 +1838,7 @@ export function DeckComposer({
                   </span>
                 </div>
               ) : null}
-              <div ref={previewRef} className="deck-preview-frame mx-auto w-full max-w-[620px]">
+              <div ref={previewRef} className="deck-preview-frame mx-auto w-full max-w-[880px]">
                 <DeckCanvasPage
                   title={title}
                   blocks={blocks}

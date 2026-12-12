@@ -22,7 +22,7 @@ type DeckPresenterProps = {
 type Gsap = typeof import("gsap").gsap;
 
 const TOP_BAR_HEIGHT = 56;
-/** Slides render at full viewport width with a 16:9 height (`56.25vw`). */
+/** Slides are 16:9 and size their contents from their own width (cqw). */
 const SLIDE_ASPECT = 9 / 16;
 const COPY_SELECTOR = "h1, h2, h3, p, blockquote";
 const MEDIA_SELECTOR = "img, video";
@@ -72,8 +72,8 @@ export function DeckPresenter({
   }));
 
   const stageHeight = Math.max(1, viewport.height - TOP_BAR_HEIGHT);
-  const naturalSlideHeight = viewport.width * SLIDE_ASPECT;
-  const slideScale = Math.min(1, stageHeight / naturalSlideHeight);
+  // 16:9 slides fill the stage: full width, or full height when that's tighter.
+  const slideWidth = Math.min(viewport.width, stageHeight / SLIDE_ASPECT);
   const reduced = prefersReducedMotion();
 
   useEffect(() => {
@@ -433,16 +433,12 @@ export function DeckPresenter({
               style={{ height: stageHeight, backgroundColor: background }}
               aria-hidden={index !== active}
             >
-              <div data-frame-inner className="w-full will-change-transform">
-                <div
-                  style={{
-                    width: "100vw",
-                    transform: slideScale < 1 ? `scale(${slideScale})` : undefined,
-                    transformOrigin: "center center",
-                  }}
-                >
-                  {slide.node}
-                </div>
+              <div
+                data-frame-inner
+                className="will-change-transform"
+                style={{ width: slideWidth }}
+              >
+                {slide.node}
               </div>
             </div>
           ))}

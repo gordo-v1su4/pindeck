@@ -22,6 +22,10 @@ Rules:
 - Include follow-ups only when actionable.
 - Prefer one section per day.
 
+## 2026-12-12
+
+- **Deck creator:** single `DeckSlide` renderer (cqw units) for editor, Present Live, PDF, Look thumbnails and library covers; 15 font collections; 10 one-click Looks; Selected slide editor (title, copy, Layout A/B); hero palette sampled even when a preset is active; `DeckSection`/`BlockComponents` removed.
+
 ## 2026-12-11
 
 - **Deck:** PDF export moved from html2canvas to modern-screenshot (fixes "Failed to export PDF" from Tailwind v4 oklab/oklch colors); Present Live uses GSAP frame travel instead of CSS scroll-snap; Colors panel gets Image/preset chips and per-swatch pickers, palette source persisted on `decks.palette`.

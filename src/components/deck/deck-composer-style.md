@@ -6,8 +6,10 @@ Source of truth:
 
 - `src/components/deck/DeckComposer.tsx`
 - `src/components/deck/DeckComposer.css`
+- `src/components/deck/DeckSlide.tsx` (the one slide renderer)
 - `src/components/deck/DeckCanvasPage.tsx`
-- `src/components/deck/DeckSection.tsx`
+- `src/components/deck/DeckPresenter.tsx`
+- `src/components/deck/deckTypography.ts`, `src/components/deck/deckLooks.ts`
 - `src/index.css`
 - `style.md`
 
@@ -126,7 +128,7 @@ Control text:
 - Inputs: `0.98rem` for deck title only.
 - Select summaries: `10px` to `11px`.
 
-Slide canvas typography is governed by `DeckCanvasPage.tsx` and its selected font preset. Do not normalize slide typography to app chrome typography.
+Slide typography is governed by the font collection in `deckTypography.ts` (display/body/serif/mono faces plus display weight, case, tracking and italic), applied by `DeckSlide.tsx`. All slide sizes are `cqw` so a slide is identical as a Look thumbnail, in the editor, in Present Live and in the PDF. Do not normalize slide typography to app chrome typography.
 
 ## Controls
 
@@ -177,7 +179,9 @@ Select triggers should feel like compact preset panels:
 - Radius `4px`.
 - Dark raised background.
 - Thin border.
-- Typography preset includes a small preview square.
+- Font collections are a 3-column tile grid; each tile shows "Ag" in its own display face.
+- Looks are a 2-column grid of live title-slide thumbnails rendered with the hero still.
+- Palette sources, transitions and slide layouts use `.deck-chip` pills.
 - Dropdown content is dark glass with a thin border and restrained shadow.
 
 ## Blocks List
@@ -231,8 +235,8 @@ The live presentation overlay remains separate from the editing chrome:
 
 - Full-screen black overlay.
 - Sticky top bar.
-- `DeckSection` renders presentation slides.
-- Snap scrolling stays enabled.
+- `DeckPresenter` renders the same `DeckSlide`s as the editor, sized to fit the stage.
+- Frames travel on a GSAP tween (no CSS scroll-snap); the FX setting picks the transition.
 
 Do not apply editor panel chrome to presentation slides. Presentation mode should feel like showing the actual deck, not editing it.
 
