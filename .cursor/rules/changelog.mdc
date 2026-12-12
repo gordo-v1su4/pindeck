@@ -23,6 +23,8 @@ Rules:
 - Prefer one section per day.
 
 ## 2026-12-12
+- Deck maker: autosave no longer loops; each Convex echo rebuilt the image lookup and triggered another save, so the status sat on "Unsaved".
+- Deck maker: headings and copy are sized from real font widths (canvas measureText once the font loads, re-rendered on font load), so words like CHARACTER and dates no longer break mid-word.
 - Deck maker: fixed picks snapping back; the composer re-loaded saved state every time autosave echoed back from Convex, resetting the selected slide, font, Look and images. It now loads once per deck.
 - Deck maker: the sidebar is five tabs (Look, Title, Fonts, Color, Slides), one panel at a time; Look and Title previews are full width; clicking a slide opens the Slides tab.
 - Decks: library cards are narrow (168 to 200px wide).
