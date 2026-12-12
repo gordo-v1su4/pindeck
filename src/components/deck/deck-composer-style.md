@@ -180,9 +180,9 @@ Select triggers should feel like compact preset panels:
 - Dark raised background.
 - Thin border.
 - Font trios are a 3-column tile grid; each tile shows "Ag" in its heading face plus body and mono samples, and a Heading/Body/Mono readout sits under the grid.
-- Title slide styles (Full bleed, Split, Poster, Framed, Credits, Outline) are a 2-column grid of live thumbnails; the style is stored in the hero block's `variant`.
+- Title slide styles (Full bleed, Split, Poster, Framed, Credits, Outline, Chapter, Corners, Spread, Grid) are full-width live previews; the style is stored in the hero block's `variant`. Chapter, Corners, Spread and Grid come from the owner's "dek" reference board: film-treatment spaced caps, a red monochrome still with corner labels, words spread across the page, and brutalist tiles.
 - Layout A/B is per slide. The deck-wide Layout switch sets every slide except the title slide.
-- Looks are a 2-column grid of live title-slide thumbnails rendered with the hero still.
+- Looks are full-width live title-slide previews rendered with the hero still. Palette presets include Acid (black tiles on acid green), Red Room (crimson monochrome) and Blaze (black and signal orange).
 - Palette sources, transitions and slide layouts use `.deck-chip` pills.
 - Dropdown content is dark glass with a thin border and restrained shadow.
 

@@ -145,23 +145,28 @@ function displayType(
   widthCqw: number,
   heightCqw = 56,
   maxLines?: number,
+  /** Per-style overrides; the size is still measured with them applied. */
+  over: { trackingEm?: number; uppercase?: boolean; leading?: number } = {},
 ): CSSProperties {
+  const trackingEm = over.trackingEm ?? (Number.parseFloat(t.displayTracking) || 0);
+  const uppercase = over.uppercase ?? t.displayCase === "uppercase";
+  const leading = over.leading ?? t.displayLeading;
   const spec: FontSpec = {
     family: t.display,
     weight: t.displayWeight,
     italic: t.displayItalic,
-    trackingEm: Number.parseFloat(t.displayTracking) || 0,
-    uppercase: t.displayCase === "uppercase",
+    trackingEm,
+    uppercase,
     fallbackEm: t.widthFactor,
   };
   return {
     fontFamily: t.display,
     fontWeight: t.displayWeight,
-    textTransform: t.displayCase,
-    letterSpacing: t.displayTracking,
+    textTransform: uppercase ? "uppercase" : t.displayCase,
+    letterSpacing: `${trackingEm}em`,
     fontStyle: t.displayItalic ? "italic" : "normal",
-    lineHeight: t.displayLeading,
-    fontSize: `${fitSize(text, spec, maxCqw, widthCqw, heightCqw, t.displayLeading, 1.6, maxLines).toFixed(2)}cqw`,
+    lineHeight: leading,
+    fontSize: `${fitSize(text, spec, maxCqw, widthCqw, heightCqw, leading, 1.6, maxLines).toFixed(2)}cqw`,
   };
 }
 
@@ -466,6 +471,187 @@ export function DeckSlide({
                 >
                   {copy || `${pad(total)} sections`}
                 </p>
+              </div>
+            </div>
+          );
+        }
+
+        if (style === "chapter") {
+          return (
+            <div className="relative h-full overflow-hidden">
+              <SlideImage src={img} className="absolute inset-0 scale-[1.03]" />
+              <div
+                className="absolute inset-0"
+                style={{ backgroundColor: background, opacity: 0.3 + overlay * 0.5 }}
+              />
+              <div className="absolute inset-0 flex flex-col items-center justify-center px-[8cqw] text-center">
+                <span
+                  className="mb-[1.4cqw] uppercase"
+                  style={{ fontFamily: t.body, fontSize: "1.35cqw", letterSpacing: "0.62em", color: muted }}
+                >
+                  {kicker}
+                </span>
+                <h1
+                  className="text-balance"
+                  style={displayType(t, heading, 9.5, 84, 22, 2, { trackingEm: 0.22, uppercase: true, leading: 1.05 })}
+                >
+                  {heading}
+                </h1>
+                {copy ? (
+                  <p
+                    className="mt-[2.2cqw] max-w-[54cqw]"
+                    style={{ ...copyType(copy, 1.45, 54, 6, 1.6, t.body), color: tint(text, 78) }}
+                  >
+                    {copy}
+                  </p>
+                ) : null}
+              </div>
+              <span
+                className="absolute bottom-[2.6cqw] left-[3.4cqw] uppercase"
+                style={{ fontFamily: t.mono, fontSize: "0.95cqw", letterSpacing: "0.3em", color: muted }}
+              >
+                Pitch deck
+              </span>
+              <span
+                className="absolute bottom-[2.4cqw] right-[3.4cqw] uppercase"
+                style={{ fontFamily: t.display, fontSize: "1.5cqw", fontWeight: 700, letterSpacing: "0.04em", color: text }}
+              >
+                {pad(total)}
+              </span>
+            </div>
+          );
+        }
+
+        if (style === "corners") {
+          const corner = { fontFamily: t.mono, fontSize: "0.95cqw", letterSpacing: "0.22em", color: text, lineHeight: 1.5 };
+          return (
+            <div className="relative h-full p-[3cqw]" style={{ backgroundColor: tint(accent, 18) }}>
+              <div className="relative h-full overflow-hidden" style={{ backgroundColor: background }}>
+                <SlideImage
+                  src={img}
+                  className="absolute inset-0"
+                  style={{ filter: "grayscale(1) contrast(1.15)" }}
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{ backgroundColor: accent, mixBlendMode: "multiply", opacity: 0.6 + overlay * 0.3 }}
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{ backgroundColor: background, opacity: overlay * 0.3 }}
+                />
+                <div className="absolute inset-0 flex flex-col items-center justify-center px-[12cqw] text-center">
+                  <h1 className="text-balance" style={displayType(t, heading, 8.5, 64, 22, 3)}>
+                    {heading}
+                  </h1>
+                  {copy ? (
+                    <p
+                      className="mt-[1.6cqw] max-w-[46cqw]"
+                      style={{ ...copyType(copy, 1.9, 46, 6, 1.3, t.quote, true), color: tint(text, 85) }}
+                    >
+                      {copy}
+                    </p>
+                  ) : null}
+                </div>
+                <span className="absolute left-[2.6cqw] top-[2.2cqw] uppercase" style={corner}>
+                  {kicker}
+                </span>
+                <span className="absolute right-[2.6cqw] top-[2.2cqw] text-right uppercase" style={corner}>
+                  Treatment
+                </span>
+                <span className="absolute bottom-[2.2cqw] left-[2.6cqw] uppercase" style={corner}>
+                  {pad(total)} sections
+                </span>
+                <span className="absolute bottom-[2.2cqw] right-[2.6cqw] text-right uppercase" style={corner}>
+                  {pad(index + 1)} / {pad(total)}
+                </span>
+              </div>
+            </div>
+          );
+        }
+
+        if (style === "spread") {
+          const words = heading.split(/\s+/).filter(Boolean);
+          const rowCount = words.length <= 2 ? 1 : words.length <= 5 ? 2 : 3;
+          const perRow = Math.ceil(words.length / rowCount);
+          const rows = Array.from({ length: rowCount }, (_, row) =>
+            words.slice(row * perRow, row * perRow + perRow),
+          ).filter((row) => row.length > 0);
+          const longestRow = rows.reduce(
+            (best, row) => (row.join(" ").length > best.length ? row.join(" ") : best),
+            "",
+          );
+          const rowType = displayType(t, longestRow, 8, 62, 30 / rows.length, 1);
+          return (
+            <div className="relative flex h-full flex-col px-[4cqw] pb-[3cqw] pt-[2.6cqw]">
+              <div
+                className="flex justify-between uppercase"
+                style={{ fontFamily: t.mono, fontSize: "0.95cqw", letterSpacing: "0.26em", color: muted }}
+              >
+                <span>{kicker}</span>
+                <span>Pitch deck</span>
+                <span style={{ color: accent }}>{pad(total)} sections</span>
+              </div>
+              <div className="mt-[3cqw]">
+                {rows.map((row, rowIndex) => (
+                  <div
+                    key={rowIndex}
+                    className={cn("flex whitespace-nowrap", row.length > 1 ? "justify-between" : "justify-center")}
+                    style={rowType}
+                  >
+                    {row.map((word, wordIndex) => (
+                      <span key={wordIndex}>{word}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className="relative mx-auto mt-auto aspect-[16/10] w-[24cqw] overflow-hidden">
+                <SlideImage src={img} className="absolute inset-0" />
+              </div>
+              {copy ? (
+                <p
+                  className="absolute bottom-[3cqw] left-[4cqw] max-w-[26cqw]"
+                  style={{ ...copyType(copy, 1.2, 26, 8, 1.5, t.body), color: muted }}
+                >
+                  {copy}
+                </p>
+              ) : null}
+            </div>
+          );
+        }
+
+        if (style === "grid") {
+          const tile = { backgroundColor: background, boxShadow: `inset 0 0 0 0.12cqw ${tint(text, 14)}` };
+          return (
+            <div className="h-full p-[2.2cqw]" style={{ backgroundColor: accent }}>
+              <div className="grid h-full grid-cols-[1.15fr_1fr] grid-rows-[1fr_0.5fr] gap-[1.2cqw]">
+                <div className="flex min-w-0 flex-col justify-between p-[2.6cqw]" style={tile}>
+                  <Label color={accent} font={t.mono}>
+                    01 / {kicker}
+                  </Label>
+                  <h1 style={displayType(t, heading, 11, 44, 24, 3)}>{heading}</h1>
+                </div>
+                <div className="relative overflow-hidden" style={tile}>
+                  <SlideImage src={img} className="absolute inset-0" />
+                </div>
+                <div className="flex min-w-0 flex-col justify-between p-[2.2cqw]" style={tile}>
+                  <Label color={muted} font={t.mono}>
+                    Pitch deck
+                  </Label>
+                  {copy ? (
+                    <p style={{ ...copyType(copy, 1.3, 44, 5, 1.45, t.body), color: muted }}>{copy}</p>
+                  ) : null}
+                </div>
+                <div className="flex items-end justify-between p-[2.2cqw]" style={tile}>
+                  <span
+                    style={{ fontFamily: t.display, fontWeight: t.displayWeight, fontSize: "6cqw", lineHeight: 0.85, color: accent }}
+                  >
+                    {pad(total)}
+                  </span>
+                  <Label color={muted} font={t.mono} className="text-right">
+                    Sections
+                  </Label>
+                </div>
               </div>
             </div>
           );

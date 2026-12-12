@@ -159,6 +159,10 @@ const TITLE_STYLE_OPTIONS: Array<{
   { id: "framed", name: "Framed", detail: "Still in a frame, title inside" },
   { id: "credits", name: "Credits", detail: "Presents line and billing block" },
   { id: "outline", name: "Outline", detail: "Title echoed in outline" },
+  { id: "chapter", name: "Chapter", detail: "Spaced caps over the still, film treatment" },
+  { id: "corners", name: "Corners", detail: "Still tinted to the accent, labels in each corner" },
+  { id: "spread", name: "Spread", detail: "Words spread across the page, small still" },
+  { id: "grid", name: "Grid", detail: "Title, still and count in tiles" },
 ];
 
 const STYLE_OPTIONS: Array<{
@@ -196,6 +200,24 @@ const STYLE_OPTIONS: Array<{
     label: "ARCH",
     topLabel: "ARCHIVAL REFERENCE",
     detail: "Archival contrast with restrained texture and darker mood.",
+  },
+  {
+    id: "acid",
+    label: "ACID",
+    topLabel: "ACID GRID",
+    detail: "Black tiles on acid yellow-green.",
+  },
+  {
+    id: "crimson",
+    label: "RED",
+    topLabel: "RED ROOM",
+    detail: "Deep red monochrome with warm white type.",
+  },
+  {
+    id: "blaze",
+    label: "BLAZE",
+    topLabel: "BLAZE",
+    detail: "Black and signal orange, sportswear contrast.",
   },
 ];
 
@@ -397,6 +419,39 @@ const stylePresets: Record<StyleVariant, ColorPalette> = {
     text: "#faf9ff",
     muted: "#bdb6da",
     border: "#473c84",
+  }),
+  acid: buildPalette({
+    primary: "#d7ff1f",
+    secondary: "#1c1f12",
+    accent: "#d7ff1f",
+    tertiary: "#8a9a3c",
+    background: "#0b0c09",
+    surface: "#16180f",
+    text: "#f4f6ec",
+    muted: "#b9bea6",
+    border: "#4c5524",
+  }),
+  crimson: buildPalette({
+    primary: "#c8261d",
+    secondary: "#3d0b09",
+    accent: "#d42a1e",
+    tertiary: "#e8b3a6",
+    background: "#2a0605",
+    surface: "#3a0c0a",
+    text: "#fbeee6",
+    muted: "#e0b6a9",
+    border: "#7a1d16",
+  }),
+  blaze: buildPalette({
+    primary: "#ff4d00",
+    secondary: "#1a1a1a",
+    accent: "#ff4d00",
+    tertiary: "#f2efe9",
+    background: "#0a0a0a",
+    surface: "#161616",
+    text: "#f6f3ee",
+    muted: "#bdb8b0",
+    border: "#5c2a14",
   }),
 };
 
@@ -1168,6 +1223,25 @@ export function DeckComposer({
     () => blocks.find((block) => block.type === "hero") ?? blocks[0] ?? null,
     [blocks],
   );
+
+  // The header names the Look in use, or the trio and title style once edited.
+  const activeLookName = useMemo(() => {
+    const titleNow: TitleStyle =
+      heroBlock?.titleStyle ?? (heroBlock?.layout === "B" ? "split" : "bleed");
+    const look = DECK_LOOKS.find((candidate) =>
+      lookMatches(candidate, {
+        fontStyle,
+        titleStyle: titleNow,
+        paletteSource,
+        layoutVariant,
+        scrollFx,
+      }),
+    );
+    if (look) return look.name;
+    const titleName =
+      TITLE_STYLE_OPTIONS.find((option) => option.id === titleNow)?.name ?? "";
+    return `${getTypographyCollection(fontStyle).name} · ${titleName}`;
+  }, [heroBlock, fontStyle, paletteSource, layoutVariant, scrollFx]);
 
   const titleStyle: TitleStyle =
     heroBlock?.titleStyle ?? (heroBlock?.layout === "B" ? "split" : "bleed");
@@ -1965,8 +2039,7 @@ export function DeckComposer({
                 {title}
               </span>
               <span className="border border-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/62">
-                {STYLE_OPTIONS.find((option) => option.id === styleVariant)
-                  ?.topLabel || "TREATMENT"}
+                {activeLookName}
               </span>
               <span className="border border-[var(--pd-accent)]/45 bg-[var(--pd-accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--pd-accent)]">
                 FX · {scrollFx.toUpperCase()}

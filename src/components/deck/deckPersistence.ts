@@ -56,6 +56,10 @@ const TITLE_STYLE_IDS: TitleStyle[] = [
   "framed",
   "credits",
   "outline",
+  "chapter",
+  "corners",
+  "spread",
+  "grid",
 ];
 
 function isTitleStyle(value: string): value is TitleStyle {
@@ -97,7 +101,7 @@ export function paletteSourceFromSchema(
   const tag = palette?.find((entry) => entry.startsWith(PALETTE_SOURCE_PREFIX));
   const value = tag?.slice(PALETTE_SOURCE_PREFIX.length);
   if (value === "image" || value === "custom") return value;
-  if (value && ["cinematic", "bold", "minimal", "noir", "neon"].includes(value)) {
+  if (value && ["cinematic", "bold", "minimal", "noir", "neon", "acid", "crimson", "blaze"].includes(value)) {
     return value as StyleVariant;
   }
   // Decks saved before the tag existed always re-sampled from the hero image.
@@ -158,7 +162,7 @@ export function slidesFromReferenceImages(
 }
 
 export function parseStyleVariant(value: string | undefined): StyleVariant {
-  const allowed: StyleVariant[] = ["cinematic", "bold", "minimal", "noir", "neon"];
+  const allowed: StyleVariant[] = ["cinematic", "bold", "minimal", "noir", "neon", "acid", "crimson", "blaze"];
   if (value && allowed.includes(value as StyleVariant)) {
     return value as StyleVariant;
   }

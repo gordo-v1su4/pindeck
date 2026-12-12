@@ -16,7 +16,11 @@ export type TitleStyle =
   | 'poster'
   | 'framed'
   | 'credits'
-  | 'outline';
+  | 'outline'
+  | 'chapter'
+  | 'corners'
+  | 'spread'
+  | 'grid';
 
 export type BlockType =
   | 'hero'
@@ -31,7 +35,7 @@ export type BlockType =
   | 'closing'
   | 'divider';
 
-export type StyleVariant = 'cinematic' | 'bold' | 'minimal' | 'noir' | 'neon';
+export type StyleVariant = 'cinematic' | 'bold' | 'minimal' | 'noir' | 'neon' | 'acid' | 'crimson' | 'blaze';
 
 export type FontStyle =
   | 'headline'

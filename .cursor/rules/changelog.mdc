@@ -23,6 +23,7 @@ Rules:
 - Prefer one section per day.
 
 ## 2026-12-12
+- Deck maker: four title slide styles from the owner's "dek" Pinterest board (Chapter, Corners, Spread, Grid), three palettes (Acid, Red Room, Blaze) and five Looks (Film Treatment, Red Room, Acid Grid, Blaze, Gallery Spread). The header chip now names the active Look.
 - Deck maker: autosave no longer loops; each Convex echo rebuilt the image lookup and triggered another save, so the status sat on "Unsaved".
 - Deck maker: headings and copy are sized from real font widths (canvas measureText once the font loads, re-rendered on font load), so words like CHARACTER and dates no longer break mid-word.
 - Deck maker: fixed picks snapping back; the composer re-loaded saved state every time autosave echoed back from Convex, resetting the selected slide, font, Look and images. It now loads once per deck.
