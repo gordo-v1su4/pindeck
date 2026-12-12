@@ -128,7 +128,7 @@ Control text:
 - Inputs: `0.98rem` for deck title only.
 - Select summaries: `10px` to `11px`.
 
-Slide typography is governed by the font collection in `deckTypography.ts` (display/body/serif/mono faces plus display weight, case, tracking and italic), applied by `DeckSlide.tsx`. All slide sizes are `cqw` so a slide is identical as a Look thumbnail, in the editor, in Present Live and in the PDF. Do not normalize slide typography to app chrome typography.
+Slide typography is governed by the font trio in `deckTypography.ts`: 22 heading/body/mono trios from fonttrio.xyz (MIT), each with its display weight, case, tracking, italic and quote face, applied by `DeckSlide.tsx`. All three faces change with the trio; each trio loads its own Google Fonts stylesheet. Headings and copy are sized by `fitSize` to the box they sit in, so text never clips. All slide sizes are `cqw` so a slide is identical as a Look thumbnail, in the editor, in Present Live and in the PDF. Do not normalize slide typography to app chrome typography.
 
 ## Controls
 
@@ -179,7 +179,9 @@ Select triggers should feel like compact preset panels:
 - Radius `4px`.
 - Dark raised background.
 - Thin border.
-- Font collections are a 3-column tile grid; each tile shows "Ag" in its own display face.
+- Font trios are a 3-column tile grid; each tile shows "Ag" in its heading face plus body and mono samples, and a Heading/Body/Mono readout sits under the grid.
+- Title slide styles (Full bleed, Split, Poster, Framed, Credits, Outline) are a 2-column grid of live thumbnails; the style is stored in the hero block's `variant`.
+- Layout A/B is per slide. The deck-wide Layout switch sets every slide except the title slide.
 - Looks are a 2-column grid of live title-slide thumbnails rendered with the hero still.
 - Palette sources, transitions and slide layouts use `.deck-chip` pills.
 - Dropdown content is dark glass with a thin border and restrained shadow.
