@@ -1,7 +1,7 @@
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { BlockData, BlockType, ColorPalette, FontStyle, LayoutVariant, StyleVariant } from "./types";
+import type { BlockData, BlockType, ColorPalette, FontStyle, LayoutVariant, StyleVariant, TitleStyle } from "./types";
 import { defaultColors } from "./utils/colorExtractor";
-import { FONT_STYLE_IDS } from "./deckTypography";
+import { resolveFontStyle } from "./deckTypography";
 
 function withAliases(palette: Partial<ColorPalette> | undefined): ColorPalette {
   const merged = {
@@ -44,9 +44,22 @@ export function blocksToSchema(blocks: BlockData[]): StoredDeckBlock[] {
     on: block.visible,
     locked: block.locked ?? false,
     kind: block.type,
-    variant: block.layout,
+    variant: block.type === "hero" && block.titleStyle ? block.titleStyle : block.layout,
     content: block.content,
   }));
+}
+
+const TITLE_STYLE_IDS: TitleStyle[] = [
+  "bleed",
+  "split",
+  "poster",
+  "framed",
+  "credits",
+  "outline",
+];
+
+function isTitleStyle(value: string): value is TitleStyle {
+  return (TITLE_STYLE_IDS as string[]).includes(value);
 }
 
 export function blocksFromSchema(
@@ -59,7 +72,11 @@ export function blocksFromSchema(
     type: block.kind as BlockType,
     title: block.label,
     content: block.content ?? "",
-    layout: block.variant === "B" ? "B" : "A",
+    layout: block.variant === "B" || block.variant === "split" ? "B" : "A",
+    titleStyle:
+      block.kind === "hero" && isTitleStyle(block.variant)
+        ? block.variant
+        : undefined,
     visible: block.on,
     locked: block.locked,
   }));
@@ -153,10 +170,7 @@ export function parseLayoutVariant(value: string | undefined): LayoutVariant {
 }
 
 export function parseFontStyle(value: string | undefined): FontStyle {
-  if (value && (FONT_STYLE_IDS as string[]).includes(value)) {
-    return value as FontStyle;
-  }
-  return "agency";
+  return resolveFontStyle(value) ?? "agency";
 }
 
 export function parseScrollFx(value: string | undefined): "parallax" | "snap" | "kinetic" | "dolly" | "sequence" {

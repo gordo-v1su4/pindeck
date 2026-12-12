@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { BlockData, ColorPalette, FontStyle, LayoutVariant } from "./types";
+import type { BlockData, ColorPalette, FontStyle, LayoutVariant, TitleStyle } from "./types";
 import { getTypographyCollection } from "./deckTypography";
 import type { TypographyCollection } from "./deckTypography";
 import { cn } from "./utils/cn";
@@ -48,18 +48,63 @@ function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
-/** Display-heading style that never clips its longest word. */
+/** Lines a text wraps to at `charsPerLine`, by whole words. */
+function wrapLines(text: string, charsPerLine: number) {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 1;
+  let lines = 1;
+  let used = 0;
+  for (const word of words) {
+    const need = used === 0 ? word.length : used + 1 + word.length;
+    if (need <= charsPerLine || used === 0) {
+      used = need;
+    } else {
+      lines += 1;
+      used = word.length;
+    }
+  }
+  return lines;
+}
+
+/**
+ * Largest size (in cqw) at which `text` fits a `widthCqw` by `heightCqw` box:
+ * no word wider than the column and no more lines than the height holds.
+ */
+function fitSize(
+  text: string,
+  maxCqw: number,
+  widthCqw: number,
+  heightCqw: number,
+  glyphEm: number,
+  leading: number,
+  minCqw = 1,
+  maxLines = Number.POSITIVE_INFINITY,
+) {
+  const longestWord = text
+    .split(/\s+/)
+    .reduce((longest, word) => Math.max(longest, word.length), 1);
+  let size = Math.min(maxCqw, widthCqw / (longestWord * glyphEm));
+  while (size > minCqw) {
+    const charsPerLine = Math.max(1, Math.floor(widthCqw / (size * glyphEm)));
+    const lines = wrapLines(text, charsPerLine);
+    if (lines <= maxLines && lines * size * leading <= heightCqw) break;
+    size *= 0.94;
+  }
+  return Math.max(minCqw, size);
+}
+
+/** Heading style in the collection's display treatment, sized to its box. */
 function displayType(
   t: TypographyCollection,
   text: string,
   maxCqw: number,
-  columnCqw: number,
+  widthCqw: number,
+  heightCqw = 56,
+  maxLines?: number,
 ): CSSProperties {
-  const longestWord = text
-    .split(/\s+/)
-    .reduce((longest, word) => Math.max(longest, word.length), 1);
   const caseFactor = t.displayCase === "uppercase" ? 1 : 0.86;
-  const fitted = columnCqw / (longestWord * t.widthFactor * caseFactor);
+  const tracking = Number.parseFloat(t.displayTracking) || 0;
+  const glyphEm = Math.max(0.3, t.widthFactor * caseFactor + tracking);
   return {
     fontFamily: t.display,
     fontWeight: t.displayWeight,
@@ -67,7 +112,27 @@ function displayType(
     letterSpacing: t.displayTracking,
     fontStyle: t.displayItalic ? "italic" : "normal",
     lineHeight: t.displayLeading,
-    fontSize: `${Math.min(maxCqw, fitted).toFixed(2)}cqw`,
+    overflowWrap: "break-word",
+    fontSize: `${fitSize(text, maxCqw, widthCqw, heightCqw, glyphEm, t.displayLeading, 1.6, maxLines).toFixed(2)}cqw`,
+  };
+}
+
+/** Body or quote copy sized so it never runs past its box. */
+function copyType(
+  text: string,
+  baseCqw: number,
+  widthCqw: number,
+  heightCqw: number,
+  leading: number,
+  family?: string,
+  italic = false,
+): CSSProperties {
+  return {
+    fontFamily: family,
+    fontStyle: italic ? "italic" : undefined,
+    lineHeight: leading,
+    overflowWrap: "break-word",
+    fontSize: `${fitSize(text, baseCqw, widthCqw, heightCqw, 0.5, leading, 0.95).toFixed(2)}cqw`,
   };
 }
 
@@ -132,7 +197,6 @@ export function DeckSlide({
   title,
   colors,
   fontStyle,
-  layoutVariant,
   overlayStrength,
   referenceImages,
   selected = false,
@@ -147,7 +211,7 @@ export function DeckSlide({
   const background = colors.background || "#050506";
   const surface = colors.surface || "#111114";
   const overlay = Math.max(0.15, Math.min(0.88, overlayStrength / 100));
-  const alt = layoutVariant === "collage" || block.layout === "B";
+  const alt = block.layout === "B";
   const img = imageAt(referenceImages, index);
   const label = `${pad(index + 1)} / ${block.title}`;
 
@@ -163,29 +227,34 @@ export function DeckSlide({
     "--deck-accent": accent,
   } as CSSProperties;
 
-  const body: CSSProperties = { fontSize: "1.5cqw", lineHeight: 1.6 };
-  const lead: CSSProperties = { fontSize: "2.1cqw", lineHeight: 1.45 };
 
   const content = (() => {
     switch (block.type) {
       case "hero": {
         const heading = block.title || title || "Untitled";
-        if (alt) {
+        const kicker = title || "Pindeck";
+        const style: TitleStyle =
+          block.titleStyle ?? (block.layout === "B" ? "split" : "bleed");
+        const copy = block.content;
+
+        if (style === "split") {
           return (
             <div className="grid h-full grid-cols-[1fr_1.15fr]">
-              <div className="flex flex-col justify-between p-[5.5cqw]">
+              <div className="flex min-w-0 flex-col justify-between p-[5cqw]">
                 <Label color={accent} font={t.mono}>
-                  {title || "Pindeck"}
+                  {kicker}
                 </Label>
-                <div>
-                  <h1 style={displayType(t, heading, 9, 36)}>{heading}</h1>
+                <div className="min-w-0">
+                  <h1 style={displayType(t, heading, 9, 36, 26)}>{heading}</h1>
                   <div
-                    className="my-[2.4cqw] h-[0.25cqw] w-[7cqw]"
+                    className="my-[2.2cqw] h-[0.25cqw] w-[7cqw]"
                     style={{ backgroundColor: accent }}
                   />
-                  <p style={{ ...body, color: muted }} className="max-w-[34cqw]">
-                    {block.content}
-                  </p>
+                  {copy ? (
+                    <p style={{ ...copyType(copy, 1.6, 34, 9, 1.55, t.body), color: muted }}>
+                      {copy}
+                    </p>
+                  ) : null}
                 </div>
                 <Label color={muted} font={t.mono}>
                   {pad(total)} sections
@@ -195,14 +264,179 @@ export function DeckSlide({
                 <SlideImage src={img} className="scale-[1.02]" />
                 <div
                   className="absolute inset-0"
-                  style={{
-                    background: `linear-gradient(90deg, ${background} 0%, transparent 28%)`,
-                  }}
+                  style={{ background: `linear-gradient(90deg, ${background} 0%, transparent 28%)` }}
                 />
               </div>
             </div>
           );
         }
+
+        if (style === "poster") {
+          return (
+            <div className="relative h-full">
+              <SlideImage src={img} className="absolute inset-0 scale-[1.06]" />
+              <div
+                className="absolute inset-0"
+                style={{ backgroundColor: background, opacity: 0.25 + overlay * 0.55 }}
+              />
+              <div className="absolute inset-x-0 top-0 h-[6.5cqw]" style={{ backgroundColor: background }} />
+              <div className="absolute inset-x-0 bottom-0 h-[6.5cqw]" style={{ backgroundColor: background }} />
+              <div className="absolute inset-0 flex flex-col items-center justify-center px-[6cqw] text-center">
+                <Label color={accent} font={t.mono} className="mb-[2.4cqw] tracking-[0.5em]">
+                  {kicker}
+                </Label>
+                <h1 className="text-balance" style={displayType(t, heading, 15, 84, 30)}>
+                  {heading}
+                </h1>
+                {copy ? (
+                  <p
+                    className="mt-[2.4cqw] max-w-[58cqw]"
+                    style={{ ...copyType(copy, 1.7, 58, 6, 1.45, t.quote, t.quoteItalic), color: muted }}
+                  >
+                    {copy}
+                  </p>
+                ) : null}
+              </div>
+              <div
+                className="absolute inset-x-0 bottom-[1.8cqw] flex justify-center gap-[3cqw] uppercase"
+                style={{ fontFamily: t.mono, fontSize: "0.95cqw", letterSpacing: "0.3em", color: muted }}
+              >
+                <span>{pad(total)} sections</span>
+                <span style={{ color: accent }}>●</span>
+                <span>Pitch deck</span>
+              </div>
+            </div>
+          );
+        }
+
+        if (style === "framed") {
+          return (
+            <div className="relative h-full p-[3.2cqw]">
+              <div
+                className="relative h-full overflow-hidden"
+                style={{ boxShadow: `0 0 0 0.25cqw ${tint(text, 22)}` }}
+              >
+                <SlideImage src={img} />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: `linear-gradient(0deg, ${background} 0%, ${tint(background, 40)} 38%, transparent 70%)`,
+                    opacity: 0.4 + overlay * 0.6,
+                  }}
+                />
+                <div className="absolute bottom-[3.5cqw] left-[4cqw] right-[24cqw]">
+                  <h1 style={displayType(t, heading, 10, 66, 22)}>{heading}</h1>
+                  {copy ? (
+                    <p
+                      className="mt-[1.6cqw]"
+                      style={{ ...copyType(copy, 1.6, 50, 6, 1.5, t.body), color: muted }}
+                    >
+                      {copy}
+                    </p>
+                  ) : null}
+                </div>
+                <div
+                  className="absolute bottom-[3.5cqw] right-[4cqw] text-right uppercase"
+                  style={{ fontFamily: t.mono, fontSize: "1cqw", letterSpacing: "0.22em", color: muted, lineHeight: 1.8 }}
+                >
+                  <span className="block" style={{ color: accent }}>
+                    {kicker}
+                  </span>
+                  <span className="block">{pad(total)} sections</span>
+                </div>
+              </div>
+              <span
+                className="absolute left-[3.2cqw] top-[1.1cqw] uppercase"
+                style={{ fontFamily: t.mono, fontSize: "0.9cqw", letterSpacing: "0.3em", color: muted }}
+              >
+                Pitch deck
+              </span>
+            </div>
+          );
+        }
+
+        if (style === "credits") {
+          return (
+            <div className="relative h-full">
+              <SlideImage src={img} className="absolute inset-0 scale-[1.03]" />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: `linear-gradient(180deg, transparent 20%, ${tint(background, 70)} 55%, ${background} 82%)`,
+                  opacity: 0.45 + overlay * 0.55,
+                }}
+              />
+              <div className="absolute inset-x-0 bottom-[3cqw] flex flex-col items-center px-[8cqw] text-center">
+                <span
+                  className="mb-[1.6cqw] uppercase"
+                  style={{ fontFamily: t.body, fontSize: "1.3cqw", letterSpacing: "0.42em", color: muted }}
+                >
+                  {kicker} presents
+                </span>
+                <h1 className="text-balance" style={displayType(t, heading, 11, 80, 18)}>
+                  {heading}
+                </h1>
+                <div className="my-[1.8cqw] h-[0.2cqw] w-[10cqw]" style={{ backgroundColor: accent }} />
+                <p
+                  className="max-w-[70cqw] uppercase"
+                  style={{
+                    ...copyType(copy || `${pad(total)} sections`, 1.05, 70, 4, 1.6, t.display),
+                    letterSpacing: "0.18em",
+                    color: tint(text, 72),
+                    fontStyle: "normal",
+                  }}
+                >
+                  {copy || `${pad(total)} sections`}
+                </p>
+              </div>
+            </div>
+          );
+        }
+
+        if (style === "outline") {
+          return (
+            <div className="relative h-full overflow-hidden">
+              <SlideImage src={img} className="absolute inset-0" />
+              <div
+                className="absolute inset-0"
+                style={{ backgroundColor: background, opacity: 0.35 + overlay * 0.55 }}
+              />
+              <div className="absolute inset-0 flex flex-col justify-center px-[5cqw]">
+                <Label color={accent} font={t.mono} className="mb-[1.6cqw]">
+                  {kicker}
+                </Label>
+                {[0, 1, 2].map((row) => (
+                  <span
+                    key={row}
+                    aria-hidden={row !== 1}
+                    className="block whitespace-nowrap"
+                    style={{
+                      ...displayType(t, heading, 12, 90, 13, 1),
+                      color: row === 1 ? text : "transparent",
+                      WebkitTextStroke: row === 1 ? undefined : `0.12cqw ${tint(text, 55)}`,
+                      opacity: row === 1 ? 1 : 0.7,
+                    }}
+                  >
+                    {heading}
+                  </span>
+                ))}
+                {copy ? (
+                  <p
+                    className="mt-[2cqw] max-w-[50cqw]"
+                    style={{ ...copyType(copy, 1.6, 50, 6, 1.5, t.body), color: muted }}
+                  >
+                    {copy}
+                  </p>
+                ) : null}
+              </div>
+              <span
+                className="absolute bottom-0 left-0 h-[0.6cqw] w-full"
+                style={{ backgroundColor: accent }}
+              />
+            </div>
+          );
+        }
+
         return (
           <div className="relative h-full">
             <SlideImage src={img} className="absolute inset-0 scale-[1.04]" />
@@ -213,22 +447,21 @@ export function DeckSlide({
                 opacity: 0.35 + overlay * 0.65,
               }}
             />
-            <div className="absolute inset-0 flex flex-col justify-end p-[5.5cqw]">
-              <Label color={accent} font={t.mono} className="mb-[2cqw]">
-                {title || "Pindeck"} · Pitch deck
+            <div className="absolute inset-0 flex flex-col justify-end p-[5cqw]">
+              <Label color={accent} font={t.mono} className="mb-[1.8cqw]">
+                {kicker} · Pitch deck
               </Label>
-              <h1
-                className="max-w-[84cqw] text-balance"
-                style={displayType(t, heading, 12.5, 76)}
-              >
+              <h1 className="max-w-[84cqw] text-balance" style={displayType(t, heading, 12.5, 80, 26)}>
                 {heading}
               </h1>
-              <p
-                className="mt-[2cqw] max-w-[52cqw]"
-                style={{ ...lead, color: muted, fontFamily: t.serif, fontStyle: "italic" }}
-              >
-                {block.content}
-              </p>
+              {copy ? (
+                <p
+                  className="mt-[1.8cqw] max-w-[52cqw]"
+                  style={{ ...copyType(copy, 2, 52, 8, 1.42, t.quote, t.quoteItalic), color: muted }}
+                >
+                  {copy}
+                </p>
+              ) : null}
             </div>
             {(["left-[2cqw] top-[2cqw] border-l border-t", "right-[2cqw] top-[2cqw] border-r border-t", "bottom-[2cqw] left-[2cqw] border-b border-l", "bottom-[2cqw] right-[2cqw] border-b border-r"] as const).map(
               (position) => (
@@ -255,7 +488,7 @@ export function DeckSlide({
                 </Label>
                 <blockquote
                   className="text-balance"
-                  style={{ fontFamily: t.serif, fontSize: "3.6cqw", lineHeight: 1.2 }}
+                  style={copyType(block.content, 3.6, 70, 34, 1.2, t.quote, t.quoteItalic)}
                 >
                   “{block.content}”
                 </blockquote>
@@ -283,7 +516,7 @@ export function DeckSlide({
               </Label>
               <blockquote
                 className="text-balance"
-                style={{ fontFamily: t.serif, fontSize: "3.3cqw", lineHeight: 1.18 }}
+                style={copyType(block.content, 3.3, 48, 38, 1.18, t.quote, t.quoteItalic)}
               >
                 “{block.content}”
               </blockquote>
@@ -336,7 +569,7 @@ export function DeckSlide({
                 </div>
               ))}
             </div>
-            <p className="mt-[2cqw] max-w-[72cqw]" style={{ ...body, color: muted }}>
+            <p className="mt-[2cqw] max-w-[72cqw]" style={{ ...copyType(block.content, 1.5, 72, 5, 1.55), color: muted }}>
               {block.content}
             </p>
           </div>
@@ -359,8 +592,8 @@ export function DeckSlide({
                 <Label color={accent} font={t.mono} className="mb-[2cqw]">
                   {label}
                 </Label>
-                <h2 style={displayType(t, name, 9, 42)}>{name}</h2>
-                <p className="mt-[2.4cqw]" style={{ ...body, color: muted }}>
+                <h2 style={displayType(t, name, 9, 40, 16)}>{name}</h2>
+                <p className="mt-[2.4cqw]" style={{ ...copyType(block.content, 1.5, 40, 22, 1.6), color: muted }}>
                   {block.content}
                 </p>
               </div>
@@ -380,9 +613,9 @@ export function DeckSlide({
               <Label color={accent} font={t.mono} className="mb-[2cqw]">
                 {label}
               </Label>
-              <h2 style={displayType(t, name, 8, 44)}>{name}</h2>
+              <h2 style={displayType(t, name, 8, 44, 14)}>{name}</h2>
               <div className="my-[2.4cqw] h-[0.25cqw] w-[6cqw]" style={{ backgroundColor: accent }} />
-              <p style={{ ...body, color: muted }}>{block.content}</p>
+              <p style={{ ...copyType(block.content, 1.5, 44, 20, 1.6), color: muted }}>{block.content}</p>
             </div>
           </div>
         );
@@ -391,7 +624,8 @@ export function DeckSlide({
       case "story":
       case "motif": {
         const set = stills(referenceImages, index, 4);
-        const quoteFamily = block.type === "story" ? t.serif : t.display;
+        const quoteFamily = block.type === "story" ? t.quote : t.display;
+        const quoteItalic = block.type === "story" && t.quoteItalic;
         if (alt) {
           return (
             <div className="grid h-full grid-cols-[1.4fr_1fr]">
@@ -402,7 +636,7 @@ export function DeckSlide({
                 <Label color={accent} font={t.mono}>
                   {label}
                 </Label>
-                <p style={{ fontFamily: quoteFamily, fontSize: "2.6cqw", lineHeight: 1.22 }}>
+                <p style={copyType(block.content, 2.6, 32, 24, 1.22, quoteFamily, quoteItalic)}>
                   {block.content}
                 </p>
                 <div className="grid grid-cols-3 gap-[0.6cqw]">
@@ -424,7 +658,7 @@ export function DeckSlide({
               </Label>
               <p
                 className="text-balance"
-                style={{ fontFamily: quoteFamily, fontSize: "2.9cqw", lineHeight: 1.18 }}
+                style={copyType(block.content, 2.9, 32, 38, 1.18, quoteFamily, quoteItalic)}
               >
                 {block.content}
               </p>
@@ -451,7 +685,7 @@ export function DeckSlide({
                 <Label color={accent} font={t.mono} className="mb-[3cqw]">
                   {label}
                 </Label>
-                <p className="text-balance" style={displayType(t, statement, 5.4, 56)}>
+                <p className="text-balance" style={displayType(t, statement, 5.4, 52, 36)}>
                   {statement}
                 </p>
               </div>
@@ -475,7 +709,7 @@ export function DeckSlide({
               <Label color={accent} font={t.mono} className="mb-[3cqw]">
                 {label}
               </Label>
-              <p className="mx-auto max-w-[78cqw] text-balance" style={displayType(t, statement, 6, 74)}>
+              <p className="mx-auto max-w-[78cqw] text-balance" style={displayType(t, statement, 6, 74, 34)}>
                 {statement}
               </p>
             </div>
@@ -485,6 +719,31 @@ export function DeckSlide({
 
       case "closing": {
         const statement = block.content || "Thank you";
+        if (alt) {
+          return (
+            <div className="grid h-full grid-cols-[1.2fr_1fr]">
+              <div className="relative overflow-hidden">
+                <SlideImage src={img} />
+                <div
+                  className="absolute inset-0"
+                  style={{ background: `linear-gradient(270deg, ${background} 0%, transparent 35%)` }}
+                />
+              </div>
+              <div className="flex min-w-0 flex-col justify-between p-[5cqw]">
+                <Label color={accent} font={t.mono}>
+                  {label}
+                </Label>
+                <h2 style={displayType(t, statement, 7, 36, 30)}>{statement}</h2>
+                <div>
+                  <div className="mb-[1.6cqw] h-[0.25cqw] w-[6cqw]" style={{ backgroundColor: accent }} />
+                  <Label color={muted} font={t.mono}>
+                    {title || "Pindeck"}
+                  </Label>
+                </div>
+              </div>
+            </div>
+          );
+        }
         return (
           <div className="relative flex h-full items-center justify-center overflow-hidden text-center">
             <SlideImage src={img} className="absolute inset-0 opacity-50" />
@@ -493,7 +752,7 @@ export function DeckSlide({
               style={{ backgroundColor: background, opacity: 0.45 + overlay * 0.4 }}
             />
             <div className="relative z-10 px-[6cqw]">
-              <h2 className="text-balance" style={displayType(t, statement, 7.5, 82)}>
+              <h2 className="text-balance" style={displayType(t, statement, 7.5, 82, 30)}>
                 {statement}
               </h2>
               <div className="mx-auto my-[2.6cqw] h-[0.25cqw] w-[6cqw]" style={{ backgroundColor: accent }} />
@@ -505,33 +764,79 @@ export function DeckSlide({
         );
       }
 
-      case "divider":
+      case "divider": {
+        const heading = block.title || "Chapter";
+        if (alt) {
+          return (
+            <div className="relative h-full overflow-hidden">
+              <SlideImage src={img} className="absolute inset-0" />
+              <div className="absolute inset-0" style={{ backgroundColor: background, opacity: 0.55 + overlay * 0.35 }} />
+              <span
+                className="absolute -right-[2cqw] top-1/2 -translate-y-1/2 leading-none"
+                style={{
+                  fontFamily: t.display,
+                  fontWeight: t.displayWeight,
+                  fontSize: "34cqw",
+                  color: "transparent",
+                  WebkitTextStroke: `0.15cqw ${tint(accent, 70)}`,
+                }}
+              >
+                {pad(index + 1)}
+              </span>
+              <div className="absolute bottom-[5cqw] left-[6cqw] right-[40cqw]">
+                <Label color={accent} font={t.mono} className="mb-[1.6cqw]">
+                  Chapter {pad(index + 1)}
+                </Label>
+                <h2 style={displayType(t, heading, 8, 54, 20)}>{heading}</h2>
+              </div>
+            </div>
+          );
+        }
         return (
           <div className="flex h-full flex-col justify-center px-[7cqw]">
             <Label color={accent} font={t.mono} className="mb-[2cqw]">
               Chapter {pad(index + 1)}
             </Label>
-            <h2 style={displayType(t, block.title || "Chapter", 9, 80)}>
-              {block.title}
-            </h2>
+            <h2 style={displayType(t, heading, 9, 80, 24)}>{heading}</h2>
             <div className="mt-[3cqw] h-[0.25cqw] w-full" style={{ backgroundColor: `${tint(text, 13)}` }}>
               <div className="h-full w-[18cqw]" style={{ backgroundColor: accent }} />
             </div>
           </div>
         );
+      }
 
-      default:
+      default: {
+        const heading = block.title || "Untitled";
+        if (alt) {
+          return (
+            <div className="grid h-full grid-cols-[1fr_1fr]">
+              <div className="flex min-w-0 flex-col justify-center px-[5cqw]">
+                <Label color={accent} font={t.mono} className="mb-[2cqw]">
+                  {label}
+                </Label>
+                <h2 style={displayType(t, heading, 6.5, 40, 16)}>{heading}</h2>
+                <p className="mt-[2.2cqw]" style={{ ...copyType(block.content, 1.5, 40, 20, 1.6), color: muted }}>
+                  {block.content}
+                </p>
+              </div>
+              <div className="relative overflow-hidden">
+                <SlideImage src={img} />
+              </div>
+            </div>
+          );
+        }
         return (
           <div className="flex h-full flex-col justify-center px-[7cqw]">
             <Label color={accent} font={t.mono} className="mb-[2cqw]">
               {label}
             </Label>
-            <h2 style={displayType(t, block.title, 7, 80)}>{block.title}</h2>
-            <p className="mt-[2.4cqw] max-w-[64cqw]" style={{ ...body, color: muted }}>
+            <h2 style={displayType(t, heading, 7, 80, 16)}>{heading}</h2>
+            <p className="mt-[2.4cqw] max-w-[64cqw]" style={{ ...copyType(block.content, 1.5, 64, 18, 1.6), color: muted }}>
               {block.content}
             </p>
           </div>
         );
+      }
     }
   })();
 

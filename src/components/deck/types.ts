@@ -4,9 +4,19 @@ export interface BlockData {
   title: string;
   content: string;
   layout: 'A' | 'B';
+  /** Title slide only: how the deck title is set. */
+  titleStyle?: TitleStyle;
   visible: boolean;
   locked?: boolean;
 }
+
+export type TitleStyle =
+  | 'bleed'
+  | 'split'
+  | 'poster'
+  | 'framed'
+  | 'credits'
+  | 'outline';
 
 export type BlockType =
   | 'hero'
@@ -24,20 +34,27 @@ export type BlockType =
 export type StyleVariant = 'cinematic' | 'bold' | 'minimal' | 'noir' | 'neon';
 
 export type FontStyle =
-  | 'agency'
+  | 'headline'
   | 'poster'
-  | 'condensed'
-  | 'editorial'
-  | 'luxe'
-  | 'didone'
-  | 'swiss'
-  | 'neo-grotesk'
+  | 'impact'
+  | 'dossier'
   | 'brutalist'
+  | 'agency'
+  | 'editorial'
   | 'newspaper'
+  | 'gazette'
+  | 'novel'
+  | 'classic'
+  | 'literary'
+  | 'swiss'
+  | 'studio'
+  | 'creative'
+  | 'beacon'
   | 'technical'
-  | 'ibm-plex'
-  | 'modern-clean'
   | 'minimal'
+  | 'folio'
+  | 'architect'
+  | 'venture'
   | 'playful';
 
 export type LayoutVariant = 'editorial' | 'collage';

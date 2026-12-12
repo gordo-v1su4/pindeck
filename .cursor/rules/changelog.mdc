@@ -23,6 +23,10 @@ Rules:
 - Prefer one section per day.
 
 ## 2026-12-12
+- Deck maker: font collections replaced by 22 fonttrio.xyz trios; heading, body and mono all swap; one Google Fonts stylesheet per trio; fonts load before PDF export; old ids map to the closest trio.
+- Deck maker: six title slide styles (Full bleed, Split, Poster, Framed, Credits, Outline) with live thumbnails; Looks now set one.
+- Deck maker: headings and copy sized to fit their box, so text no longer clips.
+- Deck maker: Layout A/B works per slide (inspector edited the wrong slide when none was picked, and the deck-wide switch overrode per-slide picks); closing, divider and plain slides gained a Layout B.
 - Shell: the top bar hides its copy of the view nav on desktop while the sidebar is open; library filters (type, genre, style, color) show only in Gallery and Table.
 - Boards: one click opens a board, delete shows on hover or focus, cards lift on hover, lazy-loaded stills, correct "board"/"pin" plurals.
 - Decks: library cards are narrow and tall, showing the first 4 slides stacked as they render in the deck; at most 4 cards per row, no sideways scroll and no visible scroll bar.

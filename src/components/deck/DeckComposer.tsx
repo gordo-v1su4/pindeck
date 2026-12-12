@@ -13,7 +13,12 @@ import { toast } from "sonner";
 import "./DeckComposer.css";
 import { DeckCanvasPage } from "./DeckCanvasPage";
 import { DeckSlide } from "./DeckSlide";
-import { ensureDeckFonts, TYPOGRAPHY_COLLECTIONS } from "./deckTypography";
+import {
+  ensureDeckFonts,
+  getTypographyCollection,
+  loadCollectionFonts,
+  TYPOGRAPHY_COLLECTIONS,
+} from "./deckTypography";
 import { DECK_LOOKS, lookMatches } from "./deckLooks";
 import type { DeckLook } from "./deckLooks";
 import { DeckPresenter } from "./DeckPresenter";
@@ -29,6 +34,7 @@ import type {
   FontStyle,
   LayoutVariant,
   StyleVariant,
+  TitleStyle,
 } from "./types";
 import { cn } from "./utils/cn";
 import {
@@ -114,6 +120,34 @@ const LAYOUT_OPTIONS: Array<{
     short: "B",
     detail: "Dense composition, modular cards, stronger image rhythm.",
   },
+];
+
+/**
+ * Decks saved before slides kept their own layout used one deck-wide switch.
+ * When that switch was B and no slide says B, give every slide but the
+ * title slide layout B so the deck still looks the way it was saved.
+ */
+function withDeckLayout(blocks: BlockData[], variant: LayoutVariant): BlockData[] {
+  if (variant !== "collage") return blocks;
+  if (blocks.some((block) => block.type !== "hero" && block.layout === "B")) {
+    return blocks;
+  }
+  return blocks.map((block) =>
+    block.type === "hero" ? block : { ...block, layout: "B" as const },
+  );
+}
+
+const TITLE_STYLE_OPTIONS: Array<{
+  id: TitleStyle;
+  name: string;
+  detail: string;
+}> = [
+  { id: "bleed", name: "Full bleed", detail: "Title low over the full still" },
+  { id: "split", name: "Split", detail: "Type panel beside the still" },
+  { id: "poster", name: "Poster", detail: "Centered and letterboxed" },
+  { id: "framed", name: "Framed", detail: "Still in a frame, title inside" },
+  { id: "credits", name: "Credits", detail: "Presents line and billing block" },
+  { id: "outline", name: "Outline", detail: "Title echoed in outline" },
 ];
 
 const STYLE_OPTIONS: Array<{
@@ -555,6 +589,11 @@ export function DeckComposer({
     ensureDeckFonts();
   }, []);
 
+  // Warm all three faces of the chosen trio so a swap shows at once.
+  useEffect(() => {
+    void loadCollectionFonts(fontStyle);
+  }, [fontStyle]);
+
   const urlToSlide = useMemo(() => {
     const map = new Map<string, { imageId: Id<"images">; layout: string }>();
     for (const slide of sourceSlides) {
@@ -597,7 +636,12 @@ export function DeckComposer({
     if (hasConvexState) {
       setTitle(deck.title);
       setReferenceImages(defaultImages);
-      setBlocks(blocksFromSchema(deck.blocks, defaultBlocks));
+      setBlocks(
+        withDeckLayout(
+          blocksFromSchema(deck.blocks, defaultBlocks),
+          parseLayoutVariant(deck.subtitle),
+        ),
+      );
       setStyleVariant(parseStyleVariant(deck.templateName));
       setLayoutVariant(parseLayoutVariant(deck.subtitle));
       setFontStyle(parseFontStyle(deck.fontFamily));
@@ -633,7 +677,7 @@ export function DeckComposer({
                 : defaultBlocks,
             );
             setStyleVariant(saved.styleVariant ?? "cinematic");
-            setFontStyle(saved.fontStyle ?? "agency");
+            setFontStyle(parseFontStyle(saved.fontStyle));
             setLayoutVariant(saved.layoutVariant ?? "editorial");
             setScrollFx(saved.scrollFx ?? "parallax");
             setOverlayStrength(
@@ -1009,7 +1053,8 @@ export function DeckComposer({
     const toastId = toast.loading("Preparing PDF…");
 
     try {
-      // Re-render the canvas without selection chrome before capturing.
+      // Wait for the trio's fonts, then re-render without selection chrome.
+      await loadCollectionFonts(fontStyle);
       await nextPaint();
 
       const slides = Array.from(
@@ -1045,7 +1090,7 @@ export function DeckComposer({
     } finally {
       setIsExporting(false);
     }
-  }, [colors.background, deck.title, isExporting, title]);
+  }, [colors.background, deck.title, fontStyle, isExporting, title]);
 
   const visibleBlocks = useMemo(
     () => blocks.filter((block) => block.visible),
@@ -1095,10 +1140,35 @@ export function DeckComposer({
     [blocks],
   );
 
+  const titleStyle: TitleStyle =
+    heroBlock?.titleStyle ?? (heroBlock?.layout === "B" ? "split" : "bleed");
+
+  const setTitleStyle = useCallback((style: TitleStyle) => {
+    setBlocks((previous) =>
+      previous.map((block) =>
+        block.type === "hero"
+          ? { ...block, titleStyle: style, layout: style === "split" ? "B" : "A" }
+          : block,
+      ),
+    );
+  }, []);
+
+  /** Deck-wide layout: sets every slide but the title slide to A or B. */
+  const applyDeckLayout = useCallback((variant: LayoutVariant) => {
+    setLayoutVariant(variant);
+    const layout = variant === "collage" ? "B" : "A";
+    setBlocks((previous) =>
+      previous.map((block) =>
+        block.type === "hero" ? block : { ...block, layout },
+      ),
+    );
+  }, []);
+
   const applyLook = useCallback(
     (look: DeckLook) => {
       setFontStyle(look.fontStyle);
-      setLayoutVariant(look.layout);
+      applyDeckLayout(look.layout);
+      setTitleStyle(look.title);
       setScrollFx(look.fx);
       setOverlayStrength(look.overlay);
       if (look.palette === "image") {
@@ -1109,18 +1179,22 @@ export function DeckComposer({
       }
       toast.success(`${look.name} applied`, { duration: 1600 });
     },
-    [applyStylePreset, heroPalette, setPaletteSource],
+    [applyDeckLayout, applyStylePreset, heroPalette, setPaletteSource, setTitleStyle],
   );
 
+  // Edits go to the slide the inspector shows, which falls back to the first
+  // slide when none is picked yet.
+  const selectedId = selectedBlock?.id ?? null;
   const updateSelectedBlock = useCallback(
     (patch: Partial<Pick<BlockData, "title" | "content" | "layout">>) => {
+      if (!selectedId) return;
       setBlocks((previous) =>
         previous.map((block) =>
-          block.id === selectedBlockId ? { ...block, ...patch } : block,
+          block.id === selectedId ? { ...block, ...patch } : block,
         ),
       );
     },
-    [selectedBlockId],
+    [selectedId],
   );
 
   const chromeFont = "var(--pd-font-sans)" as const;
@@ -1186,6 +1260,7 @@ export function DeckComposer({
                   {DECK_LOOKS.map((look) => {
                     const active = lookMatches(look, {
                       fontStyle,
+                      titleStyle,
                       paletteSource,
                       layoutVariant,
                       scrollFx,
@@ -1206,7 +1281,7 @@ export function DeckComposer({
                         <span className="deck-look__thumb" aria-hidden>
                           {heroBlock ? (
                             <DeckSlide
-                              block={{ ...heroBlock, layout: "A" }}
+                              block={{ ...heroBlock, titleStyle: look.title }}
                               index={0}
                               total={visibleBlocks.length}
                               title={title}
@@ -1225,6 +1300,43 @@ export function DeckComposer({
                       </button>
                     );
                   })}
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                    Title slide
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/30">
+                    {TITLE_STYLE_OPTIONS.find((option) => option.id === titleStyle)?.name}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Title slide style">
+                  {TITLE_STYLE_OPTIONS.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={titleStyle === option.id}
+                      onClick={() => setTitleStyle(option.id)}
+                      title={option.detail}
+                      className={cn("deck-look", titleStyle === option.id && "deck-look--active")}
+                    >
+                      <span className="deck-look__thumb" aria-hidden>
+                        {heroBlock ? (
+                          <DeckSlide
+                            {...slideTheme}
+                            block={{ ...heroBlock, titleStyle: option.id }}
+                            index={0}
+                            total={visibleBlocks.length}
+                          />
+                        ) : null}
+                      </span>
+                      <span className="deck-look__name">{option.name}</span>
+                      <span className="deck-look__tagline">{option.detail}</span>
+                    </button>
+                  ))}
                 </div>
               </section>
 
@@ -1276,6 +1388,11 @@ export function DeckComposer({
                       className="w-full resize-y rounded-[4px] border border-white/10 bg-[#121218] px-3 py-2 text-[0.82rem] leading-relaxed text-white outline-none focus:border-[var(--pd-accent)]"
                     />
                   </label>
+                  {selectedBlock.type === "hero" ? (
+                    <p className="text-[9px] leading-relaxed text-white/35">
+                      Pick how the title is set under Title slide.
+                    </p>
+                  ) : (
                   <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Slide layout">
                     {(["A", "B"] as const).map((variant) => (
                       <button
@@ -1296,6 +1413,7 @@ export function DeckComposer({
                       Click any slide to edit it
                     </span>
                   </div>
+                  )}
                 </section>
               ) : null}
 
@@ -1523,7 +1641,7 @@ export function DeckComposer({
                         role="radio"
                         aria-checked={active}
                         onClick={() => setFontStyle(collection.id)}
-                        title={`${collection.detail} · ${collection.mood}`}
+                        title={`${collection.faces.join(" + ")} · ${collection.mood}`}
                         className={cn(
                           "deck-font-tile",
                           active && "deck-font-tile--active",
@@ -1541,14 +1659,31 @@ export function DeckComposer({
                           {collection.displayCase === "uppercase" ? "AG" : "Ag"}
                         </span>
                         <span className="deck-font-tile__name">{collection.name}</span>
+                        <span
+                          className="deck-font-tile__trio"
+                          aria-hidden
+                        >
+                          <span style={{ fontFamily: collection.body }}>Aa</span>
+                          <span style={{ fontFamily: collection.mono }}>01</span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+                <dl className="deck-trio">
+                  {(["Heading", "Body", "Mono"] as const).map((role, roleIndex) => {
+                    const trio = getTypographyCollection(fontStyle);
+                    const family = [trio.display, trio.body, trio.mono][roleIndex];
+                    return (
+                      <div key={role} className="deck-trio__row">
+                        <dt>{role}</dt>
+                        <dd style={{ fontFamily: family }}>{trio.faces[roleIndex]}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
                 <p className="text-[9px] leading-relaxed text-white/35">
-                  {TYPOGRAPHY_COLLECTIONS.find((c) => c.id === fontStyle)?.detail}
-                  {" · "}
-                  {TYPOGRAPHY_COLLECTIONS.find((c) => c.id === fontStyle)?.mood}
+                  {getTypographyCollection(fontStyle).mood} · trios from fonttrio.xyz
                 </p>
               </section>
 
@@ -1588,7 +1723,7 @@ export function DeckComposer({
                     <button
                       key={option.id}
                       type="button"
-                      onClick={() => setLayoutVariant(option.id)}
+                      onClick={() => applyDeckLayout(option.id)}
                       className={cn(
                         "relative w-full rounded-[3px] border px-3 pb-4 pt-2.5 text-left outline-none ring-0 transition-all focus-visible:border-[color:color-mix(in_srgb,var(--pd-accent)_35%,transparent)] focus-visible:ring-2 focus-visible:ring-[color:color-mix(in_srgb,var(--pd-accent)_25%,transparent)]",
                         layoutVariant === option.id
