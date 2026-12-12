@@ -23,6 +23,9 @@ Rules:
 - Prefer one section per day.
 
 ## 2026-12-12
+- Deck maker: fixed picks snapping back; the composer re-loaded saved state every time autosave echoed back from Convex, resetting the selected slide, font, Look and images. It now loads once per deck.
+- Deck maker: the sidebar is five tabs (Look, Title, Fonts, Color, Slides), one panel at a time; Look and Title previews are full width; clicking a slide opens the Slides tab.
+- Decks: library cards are narrow (168 to 200px wide).
 - Deck maker: font collections replaced by 22 fonttrio.xyz trios; heading, body and mono all swap; one Google Fonts stylesheet per trio; fonts load before PDF export; old ids map to the closest trio.
 - Deck maker: six title slide styles (Full bleed, Split, Poster, Framed, Credits, Outline) with live thumbnails; Looks now set one.
 - Deck maker: headings and copy sized to fit their box, so text no longer clips.

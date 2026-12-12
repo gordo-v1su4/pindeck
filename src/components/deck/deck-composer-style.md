@@ -274,3 +274,7 @@ Good next refinements:
 - Make palette swatches show copied hex values on hover or click.
 
 Keep future changes scoped through `.deck-scope`, `.deck-canvas-page`, `.deck-preview-frame`, and `.deck-selected-bar` so composer styling does not leak into gallery, boards, table, auth, or the app shell.
+
+## Sidebar panels
+
+The composer sidebar is five tabs (Look, Title, Fonts, Color, Slides) under the deck name, one panel at a time, so each choice has one home. Looks and title styles show full-width live previews. Clicking a slide on the canvas opens the Slides tab with that slide in the inspector. Saved deck state is loaded once per deck id; never re-hydrate on Convex echoes of autosave.

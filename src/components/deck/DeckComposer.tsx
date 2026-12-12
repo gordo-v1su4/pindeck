@@ -137,6 +137,17 @@ function withDeckLayout(blocks: BlockData[], variant: LayoutVariant): BlockData[
   );
 }
 
+type ComposerPanel = "look" | "title" | "fonts" | "color" | "slides";
+
+/** The sidebar shows one panel at a time so each choice has one home. */
+const COMPOSER_PANELS: Array<{ id: ComposerPanel; label: string }> = [
+  { id: "look", label: "Look" },
+  { id: "title", label: "Title" },
+  { id: "fonts", label: "Fonts" },
+  { id: "color", label: "Color" },
+  { id: "slides", label: "Slides" },
+];
+
 const TITLE_STYLE_OPTIONS: Array<{
   id: TitleStyle;
   name: string;
@@ -543,6 +554,7 @@ export function DeckComposer({
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const hydratedRef = useRef(false);
+  const [panel, setPanel] = useState<ComposerPanel>("look");
   const convex = useConvex();
   const updateDeck = useMutation(api.decks.update);
   const generateUploadUrl = useMutation(api.images.generateUploadUrl);
@@ -607,7 +619,14 @@ export function DeckComposer({
     return map;
   }, [sourceSlides, extraUrlToSlide]);
 
+  // Load a deck's saved state once per deck. Autosave writes back to Convex,
+  // which hands this component a fresh `deck` object; hydrating again on that
+  // echo reset whatever was clicked since the last save, so picks "snapped
+  // back" (the selected slide, the font, the Look).
+  const hydratedDeckIdRef = useRef<string | null>(null);
   useEffect(() => {
+    if (hydratedDeckIdRef.current === deck._id) return;
+    hydratedDeckIdRef.current = deck._id;
     hydratedRef.current = false;
     setSaveStatus("idle");
 
@@ -1248,6 +1267,36 @@ export function DeckComposer({
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6">
             <div className="space-y-8">
               <section className="space-y-3">
+                <div className="flex items-center gap-3 border-b border-white/8 pb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                    Deck Name
+                  </span>
+                </div>
+                <input
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  className="h-11 w-full rounded-[4px] border border-white/10 bg-[#121218] px-4 text-[0.98rem] font-medium text-white outline-none"
+                />
+              </section>
+
+              <div className="deck-tabs" role="tablist" aria-label="Composer panels">
+                {COMPOSER_PANELS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={panel === item.id}
+                    onClick={() => setPanel(item.id)}
+                    className={cn("deck-tab", panel === item.id && "deck-tab--active")}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {panel === "look" ? (
+                <>
+              <section className="space-y-3">
                 <div className="flex items-center justify-between border-b border-white/8 pb-2">
                   <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
                     Look
@@ -1256,7 +1305,7 @@ export function DeckComposer({
                     One click, all editable
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-3">
                   {DECK_LOOKS.map((look) => {
                     const active = lookMatches(look, {
                       fontStyle,
@@ -1302,7 +1351,11 @@ export function DeckComposer({
                   })}
                 </div>
               </section>
+                </>
+              ) : null}
 
+              {panel === "title" ? (
+                <>
               <section className="space-y-3">
                 <div className="flex items-center justify-between border-b border-white/8 pb-2">
                   <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
@@ -1312,7 +1365,7 @@ export function DeckComposer({
                     {TITLE_STYLE_OPTIONS.find((option) => option.id === titleStyle)?.name}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Title slide style">
+                <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Title slide style">
                   {TITLE_STYLE_OPTIONS.map((option) => (
                     <button
                       key={option.id}
@@ -1339,137 +1392,75 @@ export function DeckComposer({
                   ))}
                 </div>
               </section>
-
-              <section className="space-y-3">
-                <div className="flex items-center gap-3 border-b border-white/8 pb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
-                    Deck Name
-                  </span>
-                </div>
-                <input
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  className="h-11 w-full rounded-[4px] border border-white/10 bg-[#121218] px-4 text-[0.98rem] font-medium text-white outline-none"
-                />
-              </section>
-
-              {selectedBlock ? (
-                <section className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-white/8 pb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
-                      Selected slide
-                    </span>
-                    <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--pd-accent-ink)]/80">
-                      {selectedBlock.type}
-                    </span>
-                  </div>
-                  <label className="block space-y-1.5">
-                    <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
-                      Title
-                    </span>
-                    <input
-                      value={selectedBlock.title}
-                      onChange={(event) =>
-                        updateSelectedBlock({ title: event.target.value })
-                      }
-                      className="h-10 w-full rounded-[4px] border border-white/10 bg-[#121218] px-3 text-[0.9rem] text-white outline-none focus:border-[var(--pd-accent)]"
-                    />
-                  </label>
-                  <label className="block space-y-1.5">
-                    <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
-                      Copy
-                    </span>
-                    <textarea
-                      value={selectedBlock.content}
-                      onChange={(event) =>
-                        updateSelectedBlock({ content: event.target.value })
-                      }
-                      rows={4}
-                      className="w-full resize-y rounded-[4px] border border-white/10 bg-[#121218] px-3 py-2 text-[0.82rem] leading-relaxed text-white outline-none focus:border-[var(--pd-accent)]"
-                    />
-                  </label>
-                  {selectedBlock.type === "hero" ? (
-                    <p className="text-[9px] leading-relaxed text-white/35">
-                      Pick how the title is set under Title slide.
-                    </p>
-                  ) : (
-                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Slide layout">
-                    {(["A", "B"] as const).map((variant) => (
-                      <button
-                        key={variant}
-                        type="button"
-                        role="radio"
-                        aria-checked={selectedBlock.layout === variant}
-                        onClick={() => updateSelectedBlock({ layout: variant })}
-                        className={cn(
-                          "deck-chip",
-                          selectedBlock.layout === variant && "deck-chip--active",
-                        )}
-                      >
-                        Layout {variant}
-                      </button>
-                    ))}
-                    <span className="ml-auto text-[9px] text-white/30">
-                      Click any slide to edit it
-                    </span>
-                  </div>
-                  )}
-                </section>
+                </>
               ) : null}
 
+              {panel === "fonts" ? (
+                <>
               <section className="space-y-3">
-                <div className="flex items-center gap-3 border-b border-white/8 pb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
-                    Images
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--pd-accent)]">
-                    {referenceImages.filter(Boolean).length}/10
-                  </span>
+                <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                  Typography
                 </div>
-                <div className="grid grid-cols-5 gap-2">
-                  {Array.from({ length: 10 }).map((_, index) => {
-                    const image = referenceImages[index];
-                    const isActive =
-                      index === activeImageIndex && Boolean(image);
+                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Font collection">
+                  {TYPOGRAPHY_COLLECTIONS.map((collection) => {
+                    const active = collection.id === fontStyle;
                     return (
                       <button
-                        key={index}
-                        onClick={() => {
-                          if (image) {
-                            setActiveImageIndex(index);
-                          } else {
-                            fileInputRef.current?.click();
-                          }
-                        }}
-                        title={
-                          sourceImageTitles[index] || `Reference ${index + 1}`
-                        }
+                        key={collection.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setFontStyle(collection.id)}
+                        title={`${collection.faces.join(" + ")} · ${collection.mood}`}
                         className={cn(
-                          "relative aspect-[4/3] overflow-hidden rounded-[3px] border text-white/30 transition-all",
-                          image
-                            ? isActive
-                              ? "border-[var(--pd-accent)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--pd-accent)_42%,transparent)]"
-                              : "border-white/10 hover:border-white/20"
-                            : "border-dashed border-white/10 bg-white/[0.02]",
+                          "deck-font-tile",
+                          active && "deck-font-tile--active",
                         )}
                       >
-                        {image ? (
-                          <img
-                            src={image}
-                            alt={`Reference ${index + 1}`}
-                            className="absolute inset-0 h-full w-full object-cover"
-                          />
-                        ) : (
-                          <span className="absolute inset-0 flex items-center justify-center text-sm">
-                            +
-                          </span>
-                        )}
+                        <span
+                          className="deck-font-tile__sample"
+                          style={{
+                            fontFamily: collection.display,
+                            fontWeight: collection.displayWeight,
+                            fontStyle: collection.displayItalic ? "italic" : "normal",
+                            letterSpacing: collection.displayTracking,
+                          }}
+                        >
+                          {collection.displayCase === "uppercase" ? "AG" : "Ag"}
+                        </span>
+                        <span className="deck-font-tile__name">{collection.name}</span>
+                        <span
+                          className="deck-font-tile__trio"
+                          aria-hidden
+                        >
+                          <span style={{ fontFamily: collection.body }}>Aa</span>
+                          <span style={{ fontFamily: collection.mono }}>01</span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+                <dl className="deck-trio">
+                  {(["Heading", "Body", "Mono"] as const).map((role, roleIndex) => {
+                    const trio = getTypographyCollection(fontStyle);
+                    const family = [trio.display, trio.body, trio.mono][roleIndex];
+                    return (
+                      <div key={role} className="deck-trio__row">
+                        <dt>{role}</dt>
+                        <dd style={{ fontFamily: family }}>{trio.faces[roleIndex]}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+                <p className="text-[9px] leading-relaxed text-white/35">
+                  {getTypographyCollection(fontStyle).mood} · trios from fonttrio.xyz
+                </p>
               </section>
+                </>
+              ) : null}
 
+              {panel === "color" ? (
+                <>
               <section className="space-y-3">
                 <div className="flex items-center justify-between border-b border-white/8 pb-2">
                   <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-zinc-500/90">
@@ -1626,93 +1617,74 @@ export function DeckComposer({
                   </div>
                 </div>
               </section>
+                </>
+              ) : null}
 
-              <section className="space-y-3">
-                <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
-                  Typography
-                </div>
-                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Font collection">
-                  {TYPOGRAPHY_COLLECTIONS.map((collection) => {
-                    const active = collection.id === fontStyle;
-                    return (
+              {panel === "slides" ? (
+                <>
+              {selectedBlock ? (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                      Selected slide
+                    </span>
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--pd-accent-ink)]/80">
+                      {selectedBlock.type}
+                    </span>
+                  </div>
+                  <label className="block space-y-1.5">
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
+                      Title
+                    </span>
+                    <input
+                      value={selectedBlock.title}
+                      onChange={(event) =>
+                        updateSelectedBlock({ title: event.target.value })
+                      }
+                      className="h-10 w-full rounded-[4px] border border-white/10 bg-[#121218] px-3 text-[0.9rem] text-white outline-none focus:border-[var(--pd-accent)]"
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
+                      Copy
+                    </span>
+                    <textarea
+                      value={selectedBlock.content}
+                      onChange={(event) =>
+                        updateSelectedBlock({ content: event.target.value })
+                      }
+                      rows={4}
+                      className="w-full resize-y rounded-[4px] border border-white/10 bg-[#121218] px-3 py-2 text-[0.82rem] leading-relaxed text-white outline-none focus:border-[var(--pd-accent)]"
+                    />
+                  </label>
+                  {selectedBlock.type === "hero" ? (
+                    <p className="text-[9px] leading-relaxed text-white/35">
+                      Pick how the title is set under Title slide.
+                    </p>
+                  ) : (
+                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Slide layout">
+                    {(["A", "B"] as const).map((variant) => (
                       <button
-                        key={collection.id}
+                        key={variant}
                         type="button"
                         role="radio"
-                        aria-checked={active}
-                        onClick={() => setFontStyle(collection.id)}
-                        title={`${collection.faces.join(" + ")} · ${collection.mood}`}
+                        aria-checked={selectedBlock.layout === variant}
+                        onClick={() => updateSelectedBlock({ layout: variant })}
                         className={cn(
-                          "deck-font-tile",
-                          active && "deck-font-tile--active",
+                          "deck-chip",
+                          selectedBlock.layout === variant && "deck-chip--active",
                         )}
                       >
-                        <span
-                          className="deck-font-tile__sample"
-                          style={{
-                            fontFamily: collection.display,
-                            fontWeight: collection.displayWeight,
-                            fontStyle: collection.displayItalic ? "italic" : "normal",
-                            letterSpacing: collection.displayTracking,
-                          }}
-                        >
-                          {collection.displayCase === "uppercase" ? "AG" : "Ag"}
-                        </span>
-                        <span className="deck-font-tile__name">{collection.name}</span>
-                        <span
-                          className="deck-font-tile__trio"
-                          aria-hidden
-                        >
-                          <span style={{ fontFamily: collection.body }}>Aa</span>
-                          <span style={{ fontFamily: collection.mono }}>01</span>
-                        </span>
+                        Layout {variant}
                       </button>
-                    );
-                  })}
-                </div>
-                <dl className="deck-trio">
-                  {(["Heading", "Body", "Mono"] as const).map((role, roleIndex) => {
-                    const trio = getTypographyCollection(fontStyle);
-                    const family = [trio.display, trio.body, trio.mono][roleIndex];
-                    return (
-                      <div key={role} className="deck-trio__row">
-                        <dt>{role}</dt>
-                        <dd style={{ fontFamily: family }}>{trio.faces[roleIndex]}</dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-                <p className="text-[9px] leading-relaxed text-white/35">
-                  {getTypographyCollection(fontStyle).mood} · trios from fonttrio.xyz
-                </p>
-              </section>
-
-              <section className="space-y-3">
-                <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
-                  Present transition
-                </div>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Present Live transition">
-                  {SCROLL_FX_OPTIONS.map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={scrollFx === option.id}
-                      onClick={() => setScrollFx(option.id)}
-                      title={option.detail}
-                      className={cn(
-                        "deck-chip",
-                        scrollFx === option.id && "deck-chip--active",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[9px] leading-relaxed text-white/35">
-                  {SCROLL_FX_OPTIONS.find((o) => o.id === scrollFx)?.detail}
-                </p>
-              </section>
+                    ))}
+                    <span className="ml-auto text-[9px] text-white/30">
+                      Click any slide to edit it
+                    </span>
+                  </div>
+                  )}
+                </section>
+              ) : null}
 
               <section className="space-y-3">
                 <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
@@ -1857,6 +1829,88 @@ export function DeckComposer({
                   ))}
                 </div>
               </section>
+
+              <section className="space-y-3">
+                <div className="flex items-center gap-3 border-b border-white/8 pb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                    Images
+                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--pd-accent)]">
+                    {referenceImages.filter(Boolean).length}/10
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {Array.from({ length: 10 }).map((_, index) => {
+                    const image = referenceImages[index];
+                    const isActive =
+                      index === activeImageIndex && Boolean(image);
+                    return (
+                      <button
+                        key={index}
+                        onClick={() => {
+                          if (image) {
+                            setActiveImageIndex(index);
+                          } else {
+                            fileInputRef.current?.click();
+                          }
+                        }}
+                        title={
+                          sourceImageTitles[index] || `Reference ${index + 1}`
+                        }
+                        className={cn(
+                          "relative aspect-[4/3] overflow-hidden rounded-[3px] border text-white/30 transition-all",
+                          image
+                            ? isActive
+                              ? "border-[var(--pd-accent)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--pd-accent)_42%,transparent)]"
+                              : "border-white/10 hover:border-white/20"
+                            : "border-dashed border-white/10 bg-white/[0.02]",
+                        )}
+                      >
+                        {image ? (
+                          <img
+                            src={image}
+                            alt={`Reference ${index + 1}`}
+                            className="absolute inset-0 h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="absolute inset-0 flex items-center justify-center text-sm">
+                            +
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <div className="border-b border-white/8 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/35">
+                  Present transition
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Present Live transition">
+                  {SCROLL_FX_OPTIONS.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={scrollFx === option.id}
+                      onClick={() => setScrollFx(option.id)}
+                      title={option.detail}
+                      className={cn(
+                        "deck-chip",
+                        scrollFx === option.id && "deck-chip--active",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[9px] leading-relaxed text-white/35">
+                  {SCROLL_FX_OPTIONS.find((o) => o.id === scrollFx)?.detail}
+                </p>
+              </section>
+                </>
+              ) : null}
             </div>
           </div>
 
@@ -1980,7 +2034,10 @@ export function DeckComposer({
                   colors={colors}
                   referenceImages={referenceImages}
                   selectedBlockId={isExporting ? "" : selectedBlockId}
-                  onSelectBlock={setSelectedBlockId}
+                  onSelectBlock={(blockId) => {
+                    setSelectedBlockId(blockId);
+                    setPanel("slides");
+                  }}
                   fontStyle={fontStyle}
                   layoutVariant={layoutVariant}
                   overlayStrength={overlayStrength}

@@ -229,7 +229,7 @@ export function DeckView({
         ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(max(200px,calc((100%-2.25rem)/4)),1fr))] items-start gap-3 pb-1">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,200px))] items-start gap-3 pb-1">
             {visibleDecks.map((item) => {
               const count = item.slides.length;
               const boardLabel =
@@ -249,7 +249,7 @@ export function DeckView({
                       onClick={() => onSelectDeck(item._id)}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <span className="block truncate text-[11.5px] font-semibold uppercase tracking-[0.12em] text-zinc-100/92">
+                      <span className="block truncate text-[10.5px] font-semibold uppercase tracking-[0.12em] text-zinc-100/92">
                       {item.title || "Untitled deck"}
                       </span>
                     </button>
