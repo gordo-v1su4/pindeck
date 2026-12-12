@@ -127,7 +127,7 @@ interface TableViewProps {
 }
 
 const DEFAULT_COLUMN_WIDTHS: Record<"title" | ColumnKey, number> = {
-  title: 360, date: 84, group: 118, genre: 78, shot: 120, style: 86,
+  title: 360, date: 104, group: 118, genre: 78, shot: 120, style: 86,
   tags: 340, palette: 128, sref: 170, likes: 38, views: 46,
 };
 

@@ -23,6 +23,10 @@ Rules:
 - Prefer one section per day.
 
 ## 2026-12-12
+- Shell: the top bar hides its copy of the view nav on desktop while the sidebar is open; library filters (type, genre, style, color) show only in Gallery and Table.
+- Boards: one click opens a board, delete shows on hover or focus, cards lift on hover, lazy-loaded stills, correct "board"/"pin" plurals.
+- Decks: library cards are narrow and tall, showing the first 4 slides stacked as they render in the deck; at most 4 cards per row, no sideways scroll and no visible scroll bar.
+- Table: default Date column widened so the time is not cut off.
 
 - **Deck creator:** single `DeckSlide` renderer (cqw units) for editor, Present Live, PDF, Look thumbnails and library covers; 15 font collections; 10 one-click Looks; Selected slide editor (title, copy, Layout A/B); hero palette sampled even when a preset is active; `DeckSection`/`BlockComponents` removed.
 
