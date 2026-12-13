@@ -57,6 +57,10 @@ Do not use `--prod` with self-hosted targets. Production is selected by `CONVEX_
 
 ## Deployment notes
 
+The prepared main-push workflow explicitly deploys Convex, then Trigger workers
+and the frontend. See [production deployment](deploy-production.md) for its
+activation status, dedicated runner setup and partial-release recovery.
+
 Frontend builds do not deploy Convex. Release backend functions explicitly with
 `bun run deploy:convex` under the existing BWS-backed self-hosted deployment
 environment. Backend target validation remains strict in CI; frontend builds

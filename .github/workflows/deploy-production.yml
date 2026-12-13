@@ -1,0 +1,33 @@
+name: Deploy Pindeck
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: pindeck-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'gordo-v1su4/pindeck' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64, pindeck-production]
+    timeout-minutes: 45
+    environment:
+      name: production-selfhosted
+      url: https://pindeck.dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4; same pin as Review Room
+        with:
+          persist-credentials: false
+      - name: Check, build, deploy Convex and Trigger, publish frontend
+        shell: bash
+        run: |
+          export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+          flock -n "$HOME/.config/pindeck/production-deploy.lock" \
+            node scripts/deploy-production.mjs "$GITHUB_SHA"
