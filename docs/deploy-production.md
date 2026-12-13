@@ -30,6 +30,12 @@ The Dockerfile does not change per release. Frontend static files are replaced;
 Trigger's deploy tool builds its worker image. This does not upgrade Convex or
 Trigger platform containers, restart App VM, or touch Review Room.
 
+Documentation is maintained manually in `src/components/docs/` and `docs/`.
+In-app documentation ships with the frontend; Markdown stays in the repository.
+Mintlify is retired and is not part of this workflow. Its external GitHub App
+must have Pindeck access removed to stop its separate deployment checks; deleting
+workflow files cannot disable a check posted by an installed GitHub App.
+
 ## Isolation
 
 | Resource | Pindeck ownership |

@@ -77,6 +77,9 @@ Codebase deepening (2026-09): Linear project **Pindeck**, parent **V1S-82**. Ind
 
 ## Learned User Preferences
 
+- Documentation is authored manually: in-app pages live in `src/components/docs/`
+  and operator/developer Markdown lives in `docs/`. Mintlify is retired; do not
+  add its integration, CLI, generated documentation or deployment checks.
 - When the user explicitly approves finished work, commit and push directly to `main` without opening a PR unless they ask for one.
 - Before calling work done, verify in Cursor’s native browser: on production, open [https://pindeck.dev](https://pindeck.dev) like a user (sign in, confirm the app shell loads) before Playwright suites or heavy debug scripting; locally, run `bun run dev:frontend` with Convex-backed data loaded.
 - Do not add new E2E or diagnostic test scripts for pindeck unless explicitly asked; exercise the deployed app through real UI buttons and flows.
