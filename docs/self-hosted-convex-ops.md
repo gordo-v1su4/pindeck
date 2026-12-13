@@ -57,15 +57,9 @@ Do not use `--prod` with self-hosted targets. Production is selected by `CONVEX_
 
 ## Deployment notes
 
-The prepared main-push workflow explicitly deploys Convex, then Trigger workers
-and the frontend. See [production deployment](deploy-production.md) for its
-activation status, dedicated runner setup and partial-release recovery.
+The [production workflow](deploy-production.md) deploys Convex, Trigger workers and the frontend on pushes to `main`. Frontend builds use only public client settings.
 
-Frontend builds do not deploy Convex. Release backend functions explicitly with
-`bun run deploy:convex` under the existing BWS-backed self-hosted deployment
-environment. Backend target validation remains strict in CI; frontend builds
-require only the public client configuration. Hostinger frontend releases are
-currently manual; see `proxmox-home/docs/pindeck-platform-topology.md`.
+For manual recovery, run `bun run deploy:convex` with the BWS-backed self-hosted deployment environment. See `proxmox-home/docs/pindeck-platform-topology.md` for Hostinger recovery.
 
 ## Backend image upgrades
 

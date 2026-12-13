@@ -96,8 +96,7 @@ Codebase deepening (2026-09): Linear project **Pindeck**, parent **V1S-82**. Ind
 
 - Production deployment: [docs/deploy-production.md](docs/deploy-production.md).
   `.github/workflows/deploy-production.yml` deploys main through Pindeck's own
-  App VM runner once one-time activation is verified. Check the runbook status
-  before claiming automation is live. Push reviewed code to `main`, follow the
+  App VM runner. Push reviewed code to `main`, follow the
   Actions result, and verify the public release revision; do not modify another
   app's runner, deploy folder or Convex configuration.
 

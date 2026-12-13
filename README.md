@@ -37,10 +37,7 @@ Public app: [pindeck.dev](https://pindeck.dev). Backend layers (Convex, Trigger,
 
 Deploy patterns: **[platform-topology](docs/architecture/platform-topology.md)** and **[self-hosted-convex-ops](docs/self-hosted-convex-ops.md)**.
 
-The proposed main-push pipeline is documented in **[Production deployment](docs/deploy-production.md)**.
-Activation is pending: the dedicated App VM runner must be registered and a live
-main deployment verified before automatic releases can be treated as available.
-Until then, the documented manual release process remains in use.
+Pushes to `main` deploy through Pindeck’s dedicated App VM runner. See **[Production deployment](docs/deploy-production.md)** for verification and recovery.
 
 ## Development
 
@@ -57,7 +54,7 @@ For local setup, environment configuration, and deployment, see [Developer setup
 - `bun run e2e:smoke` - HTTP smoke for ingest and orchestration
 - `bun run e2e:ui` - Playwright app smoke using the configured test environment
 - `bash scripts/setup-production-runner.sh` - One-time dedicated Pindeck runner setup on App VM; see the [activation checklist](docs/deploy-production.md#one-time-setup-on-app-vm).
-- `.github/workflows/deploy-production.yml` → `scripts/deploy-production.mjs` - Prepared main-push deployment entry point for Convex, Trigger workers and the Hostinger frontend; activation is pending.
+- `.github/workflows/deploy-production.yml` → `scripts/deploy-production.mjs` deploys Convex, Trigger workers and the Hostinger frontend.
 
 ## Trigger.dev Orchestration
 
@@ -125,7 +122,7 @@ Unused Radix `ImageGrid`, `TableView`, `ImageModal`, `EditImageModal`, `Generate
 
 ## Notes
 
-- **Deployment:** the prepared main-push workflow uses Pindeck's own App VM runner and release directory. It keeps two inactive source/build attempts and twenty receipts, preserving active attempts. Runner setup and first live deployment remain pending; see the [deployment runbook](docs/deploy-production.md).
+- **Deployment:** The [production workflow](docs/deploy-production.md) retains two inactive builds and twenty receipts on App VM while preserving active attempts.
 
 - **Deck composer** ([`src/components/deck/DeckComposer.tsx`](src/components/deck/DeckComposer.tsx)): edits autosave to Convex via **`decks.update`** (debounced ~800ms) with a **Saving… / Saved** indicator; legacy full-state `localStorage` is migrated on first Convex save. Only UI selection index stays in `localStorage`.
 - **Deck export & presenting**: **Export PDF** renders each slide with **`modern-screenshot`** (browser-painted, so Tailwind v4 colors render) into a 1920×1080 **`jspdf`** page ([`exportDeckPdf.ts`](src/components/deck/exportDeckPdf.ts)); remote images that refuse CORS become placeholders instead of failing the export. **Present Live** ([`DeckPresenter.tsx`](src/components/deck/DeckPresenter.tsx)) moves frame to frame on a GSAP tween (wheel, arrow/page keys, swipe, side rail, Esc to close) with per-frame entry animations; the saved **FX** setting (parallax / snap / kinetic / dolly / sequence) picks the transition style.

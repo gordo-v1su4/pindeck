@@ -7,11 +7,11 @@ separate names, folders, configuration and credentials. The workflow is
 
 ## Status and activation
 
-Implementation is prepared; runner registration, environment restrictions and
-the first live deployment still require an authenticated operator on App VM.
-Do not describe the pipeline as live until a main-push run passes and the public
-`release.json` reports that commit. Existing manual release instructions remain
-the recovery procedure until then.
+Active since December 13, 2026. [The first main push](https://github.com/gordo-v1su4/pindeck/actions/runs/49126551567)
+deployed Convex, Trigger and the frontend from `53a2f1364763fbd15a1ae2402f366191b63006dd`.
+The public `release.json` matched that revision. Guest sign-in, Gallery and
+Table loaded live data. GitHub permits only the `main` branch and no tags
+in `production-selfhosted`. Manual deployment remains available for recovery.
 
 ## Normal releases
 
@@ -120,7 +120,7 @@ Do not paste secret values into workflow YAML, issue comments or job logs.
 | `PINDECK_CONVEX_API_URL` → `VITE_CONVEX_URL` | Same canonical BWS public API record |
 | `PINDECK_CONVEX_SITE_URL` → `VITE_CONVEX_SITE_URL` | Same canonical BWS HTTP site record |
 | `CONVEX_SELF_HOSTED_URL` | Existing Pindeck deployment target |
-| `PINDECK_CONVEX_SELF_HOSTED_ADMIN_KEY` or `CONVEX_SELF_HOSTED_ADMIN_KEY` | Existing Pindeck deployment credential; verify its canonical BWS mapping on the operator host |
+| `CONVEX_SELF_HOSTED_ADMIN_KEY` | `PROXMOX_HOME_HOSTINGER_CONVEX_CURRENT_ADMIN_KEY`, verified against the Pindeck Trigger deployment environment |
 | Hostinger SSH identity and verified host keys | Existing runtime copy of `HOSTINGER_SERVING_SSH_PRIVATE_KEY` and fingerprint inventory |
 | Trigger deploy env | Existing `TRIGGER_SELFHOSTED_PAT` → `TRIGGER_ACCESS_TOKEN` mapping |
 | Trigger registry credentials | Existing Trigger stack runtime environment on App VM |
