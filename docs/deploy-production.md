@@ -32,9 +32,11 @@ Trigger platform containers, restart App VM, or touch Review Room.
 
 Documentation is maintained manually in `src/components/docs/` and `docs/`.
 In-app documentation ships with the frontend; Markdown stays in the repository.
-Mintlify is retired and is not part of this workflow. Its external GitHub App
-must have Pindeck access removed to stop its separate deployment checks; deleting
-workflow files cannot disable a check posted by an installed GitHub App.
+Mintlify is retired and is not part of this workflow. On December 13, 2026,
+its GitHub App was uninstalled account-wide from all 151 repositories at the
+owner's request. Removal was verified in GitHub's installed-apps settings.
+Historical deployment checks may remain on old commits; the integration no
+longer receives new repository events.
 
 ## Isolation
 
