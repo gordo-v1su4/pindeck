@@ -4,6 +4,7 @@ import { accessSync, constants, mkdirSync, readFileSync, statSync, writeFileSync
 import { hostname, homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
+import { finishAttempt, markActiveAttempt, pruneReleaseAttempts } from './deploy-release-retention.mjs';
 
 // The runner has its own protected configuration. Never load another app's env.
 const revision = process.argv[2];
@@ -92,23 +93,25 @@ const runId = `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
 assert(/^\d+-\d+$/.test(runId), 'Expected GitHub run identity');
 const release = `${revision}-${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')}`;
 const root = resolve(config.releaseRoot, `${revision}-${runId}`);
+pruneReleaseAttempts(config.releaseRoot);
 // Each attempt gets an exported snapshot; never git-pull or overwrite /opt/pindeck.
 mkdirSync(root, { recursive: false });
-const archive = spawnSync('git', ['archive', revision], { maxBuffer: 128 * 1024 * 1024 });
-assert(archive.status === 0, 'Git export failed');
-run('tar', ['-x', '-C', root], { input: archive.stdout, stdio: ['pipe', 'inherit', 'inherit'] });
-const inRelease = { cwd: root, env: publicEnv };
-run('bun', ['install', '--frozen-lockfile'], inRelease);
-run('bash', ['scripts/enforce-production-convex.sh'], { cwd: root, env: backendEnv });
-run('bun', ['test'], inRelease);
-run('bun', ['run', 'lint'], inRelease);
-writeFileSync(join(root, 'dist/release.json'), JSON.stringify({ revision, runId, release }) + '\n');
-const tarball = join(root, 'release.tar.gz');
-run('tar', ['-czf', tarball, '-C', join(root, 'dist'), '.']);
-const receipt = { revision, runId, release, convex: 'pending', trigger: 'pending', frontend: 'pending' };
+markActiveAttempt(root);
+const receipt = { revision, runId, release, startedAt: new Date().toISOString(), status: 'running', convex: 'pending', trigger: 'pending', frontend: 'pending' };
 const saveReceipt = () => writeFileSync(join(root, 'deployment.json'), JSON.stringify(receipt, null, 2) + '\n');
-saveReceipt();
 try {
+  saveReceipt();
+  const archive = spawnSync('git', ['archive', revision], { maxBuffer: 128 * 1024 * 1024 });
+  assert(archive.status === 0, 'Git export failed');
+  run('tar', ['-x', '-C', root], { input: archive.stdout, stdio: ['pipe', 'inherit', 'inherit'] });
+  const inRelease = { cwd: root, env: publicEnv };
+  run('bun', ['install', '--frozen-lockfile'], inRelease);
+  run('bash', ['scripts/enforce-production-convex.sh'], { cwd: root, env: backendEnv });
+  run('bun', ['test'], inRelease);
+  run('bun', ['run', 'lint'], inRelease);
+  writeFileSync(join(root, 'dist/release.json'), JSON.stringify({ revision, runId, release }) + '\n');
+  const tarball = join(root, 'release.tar.gz');
+  run('tar', ['-czf', tarball, '-C', join(root, 'dist'), '.']);
   run('bun', ['run', 'deploy:convex', '--yes'], { cwd: root, env: backendEnv });
   receipt.convex = 'deployed'; saveReceipt();
   const convexHealth = await fetch(new URL('/version', backendEnv.CONVEX_SELF_HOSTED_URL), { signal: AbortSignal.timeout(10000) });
@@ -154,11 +157,20 @@ try {
     }
     throw error;
   }
+  receipt.status = 'succeeded';
+  receipt.completedAt = new Date().toISOString();
+  saveReceipt();
 } catch (error) {
+  receipt.status = 'failed';
+  receipt.completedAt = new Date().toISOString();
+  saveReceipt();
   if (process.env.GITHUB_STEP_SUMMARY) {
     writeFileSync(process.env.GITHUB_STEP_SUMMARY, `Pindeck deployment failed.\n\n\`\`\`json\n${JSON.stringify(receipt, null, 2)}\n\`\`\`\n\nConvex and Trigger are separate releases; successful backend/worker changes are not automatically reverted.\n`, { flag: 'a' });
   }
   throw error;
+} finally {
+  finishAttempt(root);
+  pruneReleaseAttempts(config.releaseRoot);
 }
 if (process.env.GITHUB_STEP_SUMMARY) {
   writeFileSync(process.env.GITHUB_STEP_SUMMARY, `Pindeck deployed and verified.\n\n\`\`\`json\n${JSON.stringify(receipt, null, 2)}\n\`\`\`\n`, { flag: 'a' });

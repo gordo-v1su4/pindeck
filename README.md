@@ -31,11 +31,16 @@ Public app: [pindeck.dev](https://pindeck.dev). Backend layers (Convex, Trigger,
 
 | Surface      | Role |
 | ------------ | ---- |
-| Frontend     | Vercel project `pindeck` → [pindeck.dev](https://pindeck.dev) |
+| Frontend     | Hostinger Caddy static frontend → [pindeck.dev](https://pindeck.dev) |
 | Backend      | Self-hosted Convex |
 | HTTP actions | Self-hosted Convex HTTP actions |
 
 Deploy patterns: **[platform-topology](docs/architecture/platform-topology.md)** and **[self-hosted-convex-ops](docs/self-hosted-convex-ops.md)**.
+
+The proposed main-push pipeline is documented in **[Production deployment](docs/deploy-production.md)**.
+Activation is pending: the dedicated App VM runner must be registered and a live
+main deployment verified before automatic releases can be treated as available.
+Until then, the documented manual release process remains in use.
 
 ## Development
 
@@ -44,13 +49,15 @@ For local setup, environment configuration, and deployment, see [Developer setup
 ## Scripts
 
 - `bun run check:prod-target` - Verify local env is pinned to self-hosted production Convex
-- `bun run build` - Local production frontend build (`vite build`); on Vercel production builds with deploy secrets, the Bun-native `scripts/build.ts` wrapper deploys Convex first, then builds the frontend.
+- `bun run build` - Production frontend build; does not deploy Convex.
 - `bun run serve` - Production preview on `4173` (auto-kills existing `4173` listener first)
 - `bun run deploy:convex` - Deploy Convex functions with `bunx convex deploy`
 - `bun run trigger:dev` - Run Pindeck Trigger tasks against your configured Trigger control plane
 - `bun run trigger:deploy` - Deploy Trigger tasks (run on the Linux worker host; see `docs/trigger-orchestration.md`)
 - `bun run e2e:smoke` - HTTP smoke for ingest and orchestration
 - `bun run e2e:ui` - Playwright app smoke using the configured test environment
+- `bash scripts/setup-production-runner.sh` - One-time dedicated Pindeck runner setup on App VM; see the [activation checklist](docs/deploy-production.md#one-time-setup-on-app-vm).
+- `.github/workflows/deploy-production.yml` → `scripts/deploy-production.mjs` - Prepared main-push deployment entry point for Convex, Trigger workers and the Hostinger frontend; activation is pending.
 
 ## Trigger.dev Orchestration
 
@@ -117,6 +124,8 @@ Production gallery and table are the pd-theme views:
 Unused Radix `ImageGrid`, `TableView`, `ImageModal`, `EditImageModal`, `GenerateVariationsModal`, and `CategoryFilter` were removed (V1S-85), along with `@dnd-kit/*` and `@tanstack/react-table`. Architecture notes live in [`.cursor/rules/project-structure.mdc`](.cursor/rules/project-structure.mdc) and [`.cursor/rules/tech-stack.mdc`](.cursor/rules/tech-stack.mdc). This repo does not use `WARP.md`.
 
 ## Notes
+
+- **Deployment:** the prepared main-push workflow uses Pindeck's own App VM runner and release directory. It keeps two inactive source/build attempts and twenty receipts, preserving active attempts. Runner setup and first live deployment remain pending; see the [deployment runbook](docs/deploy-production.md).
 
 - **Deck composer** ([`src/components/deck/DeckComposer.tsx`](src/components/deck/DeckComposer.tsx)): edits autosave to Convex via **`decks.update`** (debounced ~800ms) with a **Saving… / Saved** indicator; legacy full-state `localStorage` is migrated on first Convex save. Only UI selection index stays in `localStorage`.
 - **Deck export & presenting**: **Export PDF** renders each slide with **`modern-screenshot`** (browser-painted, so Tailwind v4 colors render) into a 1920×1080 **`jspdf`** page ([`exportDeckPdf.ts`](src/components/deck/exportDeckPdf.ts)); remote images that refuse CORS become placeholders instead of failing the export. **Present Live** ([`DeckPresenter.tsx`](src/components/deck/DeckPresenter.tsx)) moves frame to frame on a GSAP tween (wheel, arrow/page keys, swipe, side rail, Esc to close) with per-frame entry animations; the saved **FX** setting (parallax / snap / kinetic / dolly / sequence) picks the transition style.

@@ -94,6 +94,22 @@ Runtime model:
 
 ## Scripts
 
+### Production releases (activation pending)
+
+- Entry point: `.github/workflows/deploy-production.yml`, on pushes to `main`
+  or manual runs of `main`, invokes `scripts/deploy-production.mjs` on the
+  dedicated `pindeck-production` App VM runner.
+- One-time setup: `bash scripts/setup-production-runner.sh` on App VM.
+  Runner registration, protected production configuration and the first live
+  main deployment are still pending; manual releases remain the current process.
+- Order: existing tests/type checks/frontend build, Pindeck Convex deployment,
+  Pindeck Trigger worker publication, Hostinger frontend activation/verification.
+- `scripts/deploy-release-retention.mjs` bounds App VM exports to two inactive
+  full attempts and twenty receipts; live attempts are protected by process
+  markers. Failed or abandoned workspaces are included in cleanup.
+- Read [the production deployment runbook](docs/deploy-production.md) for
+  activation status, required access, rollback and partial-release recovery.
+
 Common scripts:
 - `bun run dev:frontend`
 - `bun run dev:backend` (avoid when targeting production data)

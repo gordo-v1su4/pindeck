@@ -56,6 +56,26 @@ task project is deployed. Workflow runs serialize without cancelling an active
 deployment; a host lock also prevents overlapping local workflow instances.
 Runs superseded by a newer main commit skip before checks or production changes.
 
+### App VM release retention
+
+Before creating an attempt and in a `finally` block after success or failure,
+`scripts/deploy-release-retention.mjs` prunes only directories matching Pindeck's
+`<40-character-sha>-<run>-<attempt>` naming convention in its dedicated release
+root. The two newest inactive attempts retain full exports, dependencies, build
+output and archives. The twenty newest inactive attempts retain their
+`deployment.json` receipts; older inactive attempts are removed entirely.
+
+Active attempts are excluded from both limits. A process marker includes the
+Linux process start time, so a reused PID cannot keep an abandoned export alive.
+Dead markers and legacy failed exports without a receipt are eligible for cleanup
+on the next run; malformed markers receive a two-hour safety window. Symlinked
+attempt directories and unrelated folders are never traversed. Receipt creation
+and finalization cover export, dependency installation and build failures too.
+During a run, disk use is therefore the current active workspace plus at most
+two retained inactive workspaces and the small receipt history. This cleanup
+does not touch Hostinger's live/rollback assets, other apps or shared Docker/Bun
+caches.
+
 ## One-time setup on App VM
 
 Use the existing operator account, Docker permissions, GitHub CLI login and
