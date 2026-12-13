@@ -45,6 +45,10 @@ flowchart LR
 
 ## Deploy after merge
 
+The main-push deployment implementation and one-time activation checklist are
+in [`docs/deploy-production.md`](../deploy-production.md). Until its first live
+run is verified, the manual procedures below remain the deployed process.
+
 1. **Convex** — `bun run deploy:convex` with deploy env loaded from `.env.local`
 2. **Trigger** — on your worker host: `bun run trigger:deploy` (see trigger doc)
 3. **Frontend** - inject the existing BWS public Convex records and run `bun run build`, then publish `dist/` to Hostinger. Frontend releases are currently manual; see `proxmox-home/docs/pindeck-platform-topology.md`. Frontend builds do not deploy Convex.

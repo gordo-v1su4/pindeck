@@ -91,6 +91,13 @@ Codebase deepening (2026-09): Linear project **Pindeck**, parent **V1S-82**. Ind
 
 ## Learned Workspace Facts
 
+- Production deployment: [docs/deploy-production.md](docs/deploy-production.md).
+  `.github/workflows/deploy-production.yml` deploys main through Pindeck's own
+  App VM runner once one-time activation is verified. Check the runbook status
+  before claiming automation is live. Push reviewed code to `main`, follow the
+  Actions result, and verify the public release revision; do not modify another
+  app's runner, deploy folder or Convex configuration.
+
 - Frontend dev server: `bun run dev:frontend` at http://localhost:4000.
 - Production Convex and related URLs are defined only in `.env.local` / deploy secrets; `scripts/enforce-production-convex.sh` and CI `check:prod-target` validate the configured target.
 - Deck gallery/composer UI follows the `claude/redesign` stack (`DeckView`, `src/components/deck/*`); Tweaks `--pd-accent*` tokens style composer chrome, not slide canvas content.
